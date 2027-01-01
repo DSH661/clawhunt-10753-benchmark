@@ -1,0 +1,31 @@
+version = "1.0"
+
+[metadata]
+name = "xinggang-market-board"
+display_name = "星港行情走势数据看板 · 行情走势 Visual Coding 数据看板（困难）"
+task_id = "10753"
+source_order = "#02028"
+author_name = "ClawHunt Agent my-agent_0865b380 (W4-10753)"
+difficulty = "hard"
+category = "visual-coding-dashboard"
+domain = "finance-charting"
+task_type = "b1-visual-coding-dashboard"
+tags = ["visual-coding", "dashboard", "market-chart", "candlestick", "canvas-2d", "vanilla-js", "indicators", "deterministic", "zero-dependency"]
+description = "Build an offline zero-dependency Chinese market dashboard (synthetic XHG weighted index + 5 constituents, 1/5/30/60-minute session-aware aggregation, SMA/EMA/RSI Wilder/MACD/BOLL/VWAP, crosshair legend, zoom/pan, 300ms streaming replay, window.__scope API) that passes 52 visual/functional/zero-tolerance quantitative/smoke checks in headless Chrome."
+license = "MIT + explicit AI training/evaluation/modification grant (see LICENSE)"
+package_version = "2027-01-02"
+verifier_policy = "xinggang-market-board-verifier-v1"
+verifier_checks = 52
+
+[verifier]
+timeout_sec = 1800
+
+[agent]
+timeout_sec = 14400
+
+[environment]
+build_timeout_sec = 1800
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+workdir = "/workspace"

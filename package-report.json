@@ -1,0 +1,244 @@
+{
+ "format": "ms-package-report-v1",
+ "package": "10753 星港行情走势数据看板 · Visual Coding 数据看板（行情走势 · 困难 · #02028）",
+ "summary": {
+  "parts_present": "4/4",
+  "checks_total": 35,
+  "checks_passed": 35,
+  "ok": true
+ },
+ "parts": [
+  {
+   "part": "1. task",
+   "checks": 7,
+   "passed": 7
+  },
+  {
+   "part": "2. solution",
+   "checks": 9,
+   "passed": 9
+  },
+  {
+   "part": "3. verification",
+   "checks": 11,
+   "passed": 11
+  },
+  {
+   "part": "4. provenance",
+   "checks": 8,
+   "passed": 8
+  }
+ ],
+ "checks": [
+  {
+   "part": "1. task",
+   "item": "task/TASK.md: 三轮委托 + 非目标 + 验收标准 + 接口",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/docs/MARKET_SPEC.md: 数值/PRNG/聚合/指标/接口/快照/DOM/配色规格齐全",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/docs/baseline.md + repro.md（含环境 Node v22.23.2 / Playwright / Chrome 与如实披露）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/docs/wireframes: 3 SVG + 3 PNG 设计稿（>300 B）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/data/market-config.json: ms-config-v1 / 6 标的 / SEED_BASE 0x5EED2028 / DIVISOR 2.10155 / 布局配色 / 11 接口",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/data/inputs/scenarios.json: 8 段公开样例脚本 ms-scenario-v1（仅输入 ops，无期望值）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "1. task",
+   "item": "task/starter 起始骨架存在（仅占位页）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "solution/reference: 10 个参考成品文件齐全（HTML/CSS/5 JS/README/Node 测试/fixture）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "index.html: 3 画布 1200×640/140/180 + 工具栏/统计/图例/行情列表 DOM 契约 + 5 脚本引入",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "js/data.js: mulberry32 + SEED_BASE + 6 标的流/指数 + 1m/多周期聚合 + r3 + 时段",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "js/indicators.js: SMA/EMA(SMA 播种)/RSI(Wilder)/MACD/BOLL/VWAP(时段重置)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "js/engine.js: 状态机 11 方法 + snapshot ms-snapshot-v1（数据/指标/引擎无 Math.random/日期调用）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "js/app.js: window.__scope + ms_board_layout 持久化 + 实时定时器 + 十字光标/拖动事件",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "参考成品零外部链接/网络请求（离线可运行，favicon 为空 data URL）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "solution/reference-solution.patch: starter → reference 统一 diff，git apply 后与参考成品逐字节一致",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "2. solution",
+   "item": "solution/DESIGN.md + BENCHMARKS.md（>1500 字符）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "rubric.md + rubric.json: 52 条是/否条目（V12/F14/Q20/S6），每条含判定方法/阈值/证据",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/goldens.json: 20 个 Q 场景（Q01–Q20）含 oracle 期望快照",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/oracle.py: 独立 Python oracle（不引用参考 JS、纯标准库、含 PRNG/聚合/指标/Engine/run_ops）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/variants: ALT + S1–S9 共 10 个变体配置（S* 均含 must_fail）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/variants/ALT/engine_alt.js 存在（第二套正确实现，闭包/状态对象式）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/report.json: reference 52/52 PASS（52 个 check id 齐全，V12/F14/Q20/S6）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/starter-report.json: 空提交骨架 FAIL 且仅 V02/S02 通过（≤5/52）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/discrimination-report.json: ALT 52/52 PASS；S1–S9 全部 FAIL 且命中 must_fail/不误伤 must_pass",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/mutation-report.json: ≥10 个变异体全部被杀死（expected_kill 全部 FAIL）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "verifier/evidence: 4 张真实截图（v01/v06/v09/s03，>4 KB）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "3. verification",
+   "item": "logs/: 11 份原始输出（verifier×2、discrimination、mutation、node-test、clean-repro、check_package、gen-assets-check、crosscheck、milestones、model-trial）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "README.md 存在且描述包结构/四部分/验证方法（>1500 字符）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "LICENSE: MIT + 中文/英文 AI 训练/评测/改写授权",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "SOURCES.md / THIRD-PARTY.md / UNIQUENESS.md（UNIQUENESS 含 #02028 与 行情走势）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "tools/: gen_assets/gen_goldens/crosscheck/check_package/make_manifest/mutate_tests",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "Harbor extras: Dockerfile/task.toml/instruction.md/tests/test.sh/solve.sh + milestones M0–M5 + checkpoints",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "audit/ANTI_CHEAT.md + trial/TRIAL.md + trial/trial.json + records/timeline.json + records/timestamps.md 存在",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "logs/check_package.log 记录 4/4 parts present（与最终自检一致）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "part": "4. provenance",
+   "item": "包内源文件/文档不含本机用户目录绝对路径（logs/trial/records/历史报告除外）",
+   "ok": true,
+   "detail": ""
+  }
+ ]
+}
