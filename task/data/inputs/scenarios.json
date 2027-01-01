@@ -1,0 +1,177 @@
+{
+ "format": "ms-scenario-v1",
+ "task": "星港行情走势数据看板（#02028）",
+ "note": "公开样例输入脚本（op 语义见 task/docs/MARKET_SPEC.md §4）；不含期望快照，期望值请用你自己实现的 window.__scope.snapshot() 自检，或用契约公式独立推算。",
+ "scenarios": [
+  {
+   "id": "P1",
+   "title": "默认 reset：XHG 1 分 300 根",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "1"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "P2",
+   "title": "流式推进 60 根 + 同日",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "1"
+     }
+    ],
+    [
+     "advance",
+     60
+    ]
+   ]
+  },
+  {
+   "id": "P3",
+   "title": "跨交易日边界（推进 181 根）",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "1"
+     }
+    ],
+    [
+     "advance",
+     181
+    ]
+   ]
+  },
+  {
+   "id": "P4",
+   "title": "5 分钟聚合 + 午休跳空",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "5"
+     }
+    ],
+    [
+     "advance",
+     120
+    ]
+   ]
+  },
+  {
+   "id": "P5",
+   "title": "30 分钟聚合 + 长推进",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "30"
+     }
+    ],
+    [
+     "advance",
+     400
+    ]
+   ]
+  },
+  {
+   "id": "P6",
+   "title": "切标的 BLE + 切 60 分 + 放大",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "BLE",
+      "timeframe": "1"
+     }
+    ],
+    [
+     "advance",
+     200
+    ],
+    [
+     "setTimeframe",
+     "60"
+    ],
+    [
+     "zoomIn"
+    ]
+   ]
+  },
+  {
+   "id": "P7",
+   "title": "平移/夹取 + 十字光标 + 覆盖层",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "XHG",
+      "timeframe": "1"
+     }
+    ],
+    [
+     "advance",
+     500
+    ],
+    [
+     "panBar",
+     -30
+    ],
+    [
+     "crosshair",
+     450
+    ],
+    [
+     "setOverlays",
+     {
+      "boll": true,
+      "sub": "macd"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "P8",
+   "title": "HSE 5 分 + 多日推进 + 光标越界归 null",
+   "ops": [
+    [
+     "reset",
+     20260228,
+     {
+      "symbol": "HSE",
+      "timeframe": "5"
+     }
+    ],
+    [
+     "advance",
+     700
+    ],
+    [
+     "crosshair",
+     5
+    ],
+    [
+     "crosshair",
+     99999
+    ]
+   ]
+  }
+ ]
+}
