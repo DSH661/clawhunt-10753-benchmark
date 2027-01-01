@@ -1,0 +1,44 @@
+{
+ "id": "S8",
+ "name": "量柱与 MACD 副图缺失（量柱不画、MACD 面板空）",
+ "description": "成交量柱循环被禁用、MACD 分支画不出任何线/柱：V09/V10 像素检查失败，其余功能正常。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "V09",
+  "V10"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V03",
+  "V04",
+  "V05",
+  "V06",
+  "V07",
+  "V08",
+  "V11",
+  "V12",
+  "F01",
+  "F02",
+  "F05",
+  "F08",
+  "F14",
+  "Q01",
+  "S01",
+  "S02"
+ ],
+ "patches": [
+  {
+   "file": "js/chart.js",
+   "find": "    for (var j2 = vp.first; j2 <= vp.last; j2++) {\n      var b2 = bars[j2];",
+   "replace": "    for (var j2 = vp.first; j2 > vp.last; j2++) {\n      var b2 = bars[j2];"
+  },
+  {
+   "file": "js/chart.js",
+   "find": "    if (ov2.sub === 'rsi') {\n      var I = root.MSInd;\n      var rang = [0, 25, 50, 75, 100];",
+   "replace": "    if (ov2.sub === 'rsi' || ov2.sub === 'macd') {\n      var I = root.MSInd;\n      var rang = [0, 25, 50, 75, 100];"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
