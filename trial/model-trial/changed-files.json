@@ -1,0 +1,23 @@
+{
+ "baseline": "task/starter (index.html)",
+ "added": [
+  "README.md",
+  "css/style.css",
+  "js/app.js",
+  "js/chart.js",
+  "js/data.js",
+  "js/engine.js",
+  "js/indicators.js"
+ ],
+ "modified": [
+  "index.html"
+ ],
+ "removed": [],
+ "renamed": [],
+ "counts": {
+  "added": 7,
+  "modified": 1,
+  "removed": 0,
+  "total_files_final": 8
+ }
+}

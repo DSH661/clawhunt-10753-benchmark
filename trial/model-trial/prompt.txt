@@ -1,0 +1,1 @@
+请阅读当前目录下的 prompt.txt 并严格按其中指示执行（独立模型试做 #10753）。工作沙箱为当前目录；只读写当前目录内文件；先读 task/TASK.md 与 task/docs/MARKET_SPEC.md，然后在 workspace/ 交付。完成后输出简短总结。
