@@ -1,0 +1,47 @@
+{
+ "id": "S6",
+ "name": "流式回放失效（advance 不推进）",
+ "description": "advance(n) 直接返回当前快照、不增加 revealed：实时回放、推进类 Q 场景与性能循环全部失败。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "F07",
+  "F11",
+  "F13",
+  "Q02",
+  "Q03",
+  "Q04",
+  "Q05",
+  "Q08",
+  "Q18",
+  "Q19",
+  "S03",
+  "S05"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V04",
+  "V07",
+  "V08",
+  "V10",
+  "F01",
+  "F02",
+  "F03",
+  "F04",
+  "F06",
+  "F08",
+  "F14",
+  "Q01",
+  "S01",
+  "S02"
+ ],
+ "patches": [
+  {
+   "file": "js/engine.js",
+   "find": "  Engine.prototype.advance = function (n) {\n    var D = root.MSData;\n    this.revealed = Math.min(D.TOTAL_BARS, this.revealed + (n | 0));",
+   "replace": "  Engine.prototype.advance = function (n) {\n    var D = root.MSData;\n    if (n >= 0) return this.snapshot();  /* MUTANT: never advances */\n    this.revealed = Math.min(D.TOTAL_BARS, this.revealed + (n | 0));"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
