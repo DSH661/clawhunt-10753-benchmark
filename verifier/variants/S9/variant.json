@@ -1,0 +1,51 @@
+{
+ "id": "S9",
+ "name": "DOM 图例不随状态更新（uiFromEngine 提前返回）",
+ "description": "uiFromEngine 直接 return：画布与快照/DOM 事件仍工作，但图例/统计/行情列表/行显隐停在初始占位，F11 因 toggleLive 直接调用 selectSync 仍通过。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "V04",
+  "V06",
+  "V09",
+  "V10",
+  "F03",
+  "F05",
+  "F08",
+  "F10",
+  "F12",
+  "F13",
+  "F14"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V03",
+  "V05",
+  "V07",
+  "V08",
+  "V11",
+  "V12",
+  "F01",
+  "F02",
+  "F06",
+  "F07",
+  "F09",
+  "F11",
+  "Q01",
+  "Q10",
+  "S01",
+  "S02",
+  "S03",
+  "S05",
+  "S06"
+ ],
+ "patches": [
+  {
+   "file": "js/app.js",
+   "find": "  function uiFromEngine() {\n    var D = window.MSData, I = window.MSInd, CH = window.MSChart;",
+   "replace": "  function uiFromEngine() {\n    if (window.__scope) return;  /* MUTANT: DOM never syncs after boot */\n    var D = window.MSData, I = window.MSInd, CH = window.MSChart;"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
