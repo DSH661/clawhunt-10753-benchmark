@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星港行情走势数据看板</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1 id="board-title">星港行情走势数据看板</h1>
+    <div id="toolbar" class="toolbar">
+      <label>标的
+        <select id="symbol-select">
+          <option value="XHG">XHG 星港综合指数</option>
+          <option value="BLE">BLE 蓝湾科技</option>
+          <option value="HSE">HSE 红杉能源</option>
+          <option value="JGA">JGA 金谷农业</option>
+          <option value="QLM">QLM 青林制造</option>
+          <option value="WVN">WVN 万维网络</option>
+        </select>
+      </label>
+      <label>周期
+        <select id="tf-select">
+          <option value="1">1 分</option>
+          <option value="5">5 分</option>
+          <option value="30">30 分</option>
+          <option value="60">60 分</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="chk-ma5" checked> MA5</label>
+      <label class="chk"><input type="checkbox" id="chk-ma20" checked> MA20</label>
+      <label class="chk"><input type="checkbox" id="chk-boll"> BOLL</label>
+      <label>副图
+        <select id="sub-select">
+          <option value="rsi">RSI(14)</option>
+          <option value="macd">MACD</option>
+          <option value="off">关闭</option>
+        </select>
+      </label>
+      <button id="btn-zoomin" type="button">放大</button>
+      <button id="btn-zoomout" type="button">缩小</button>
+      <button id="btn-left" type="button">‹</button>
+      <button id="btn-right" type="button">›</button>
+      <button id="btn-live" type="button" class="live">开始实时</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="stats-panel" class="stats">
+      <div class="stat"><span class="stat-label">交易日</span><span class="stat-value" id="st-day">—</span></div>
+      <div class="stat"><span class="stat-label">开盘</span><span class="stat-value" id="st-open">—</span></div>
+      <div class="stat"><span class="stat-label">最高</span><span class="stat-value up" id="st-high">—</span></div>
+      <div class="stat"><span class="stat-label">最低</span><span class="stat-value down" id="st-low">—</span></div>
+      <div class="stat"><span class="stat-label">前收</span><span class="stat-value" id="st-prevclose">—</span></div>
+      <div class="stat"><span class="stat-label">成交量</span><span class="stat-value" id="st-vol">—</span></div>
+      <div class="stat"><span class="stat-label">涨跌</span><span class="stat-value" id="st-chg">—</span></div>
+      <div class="stat"><span class="stat-label">涨跌幅</span><span class="stat-value" id="st-pct">—</span></div>
+    </div>
+
+    <div id="chart-stack" class="chart-stack">
+      <canvas id="cv-main" width="1200" height="640" aria-label="K 线主图"></canvas>
+      <canvas id="cv-vol" width="1200" height="140" aria-label="成交量副图"></canvas>
+      <canvas id="cv-sub" width="1200" height="180" aria-label="技术指标副图"></canvas>
+    </div>
+
+    <div id="legend" class="legend">
+      <div class="lg-primary">
+        <span class="lg-name" id="lg-symbol">—</span>
+        <span class="lg-big" id="lg-last">—</span>
+        <span class="lg-change" id="lg-change">—</span>
+        <span class="lg-change" id="lg-change-pct">—</span>
+        <span class="lg-xhair hidden" id="lg-xhair"></span>
+      </div>
+      <div class="lg-grid">
+        <div class="lg-row" id="r-sma5"><span class="lg-label">MA5</span><span class="lg-value" id="lg-sma5">—</span></div>
+        <div class="lg-row" id="r-sma20"><span class="lg-label">MA20</span><span class="lg-value" id="lg-sma20">—</span></div>
+        <div class="lg-row" id="r-ema12"><span class="lg-label">EMA12</span><span class="lg-value" id="lg-ema12">—</span></div>
+        <div class="lg-row" id="r-ema26"><span class="lg-label">EMA26</span><span class="lg-value" id="lg-ema26">—</span></div>
+        <div class="lg-row" id="r-rsi14"><span class="lg-label">RSI14</span><span class="lg-value" id="lg-rsi14">—</span></div>
+        <div class="lg-row" id="r-macd"><span class="lg-label">MACD</span><span class="lg-value" id="lg-macd">—</span></div>
+        <div class="lg-row" id="r-macd-signal"><span class="lg-label">MACD信号</span><span class="lg-value" id="lg-macd-signal">—</span></div>
+        <div class="lg-row" id="r-macd-hist"><span class="lg-label">MACD柱</span><span class="lg-value" id="lg-macd-hist">—</span></div>
+        <div class="lg-row" id="r-boll-mid"><span class="lg-label">BOLL中轨</span><span class="lg-value" id="lg-boll-mid">—</span></div>
+        <div class="lg-row" id="r-boll-up"><span class="lg-label">BOLL上轨</span><span class="lg-value" id="lg-boll-up">—</span></div>
+        <div class="lg-row" id="r-boll-down"><span class="lg-label">BOLL下轨</span><span class="lg-value" id="lg-boll-down">—</span></div>
+        <div class="lg-row" id="r-vwap"><span class="lg-label">VWAP</span><span class="lg-value" id="lg-vwap">—</span></div>
+        <div class="lg-row"><span class="lg-label">最新-开盘</span><span class="lg-value" id="lg-open">—</span></div>
+        <div class="lg-row"><span class="lg-label">最新-最高</span><span class="lg-value" id="lg-high">—</span></div>
+        <div class="lg-row"><span class="lg-label">最新-最低</span><span class="lg-value" id="lg-low">—</span></div>
+        <div class="lg-row"><span class="lg-label">最新-成交量</span><span class="lg-value" id="lg-vol">—</span></div>
+      </div>
+    </div>
+
+    <div id="quote-panel" class="quote-panel">
+      <h2>行情列表</h2>
+      <table id="quote-list">
+        <thead>
+          <tr>
+            <th data-sort="code">代码</th>
+            <th data-sort="name">名称</th>
+            <th data-sort="last">最新</th>
+            <th data-sort="chg">涨跌</th>
+            <th data-sort="pct">涨跌幅</th>
+            <th data-sort="vol">成交量</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="q-XHG"><td>XHG</td><td id="q-XHG-name">星港综合指数</td><td id="q-XHG-last">—</td><td id="q-XHG-chg">—</td><td id="q-XHG-pct">—</td><td id="q-XHG-vol">—</td></tr>
+          <tr id="q-BLE"><td>BLE</td><td id="q-BLE-name">蓝湾科技</td><td id="q-BLE-last">—</td><td id="q-BLE-chg">—</td><td id="q-BLE-pct">—</td><td id="q-BLE-vol">—</td></tr>
+          <tr id="q-HSE"><td>HSE</td><td id="q-HSE-name">红杉能源</td><td id="q-HSE-last">—</td><td id="q-HSE-chg">—</td><td id="q-HSE-pct">—</td><td id="q-HSE-vol">—</td></tr>
+          <tr id="q-JGA"><td>JGA</td><td id="q-JGA-name">金谷农业</td><td id="q-JGA-last">—</td><td id="q-JGA-chg">—</td><td id="q-JGA-pct">—</td><td id="q-JGA-vol">—</td></tr>
+          <tr id="q-QLM"><td>QLM</td><td id="q-QLM-name">青林制造</td><td id="q-QLM-last">—</td><td id="q-QLM-chg">—</td><td id="q-QLM-pct">—</td><td id="q-QLM-vol">—</td></tr>
+          <tr id="q-WVN"><td>WVN</td><td id="q-WVN-name">万维网络</td><td id="q-WVN-last">—</td><td id="q-WVN-chg">—</td><td id="q-WVN-pct">—</td><td id="q-WVN-vol">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer>
+    <p>演示数据由固定种子确定性生成（合成行情，非真实市场数据）。可在浏览器控制台调用 <code>window.__scope</code> 接口做自动化验收。</p>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/indicators.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
