@@ -1,0 +1,324 @@
+{
+ "format": "ms-mutation-report-v1",
+ "task": "10753 星港行情走势数据看板 · Visual Coding 数据看板（困难 · #02028）",
+ "method": "对 solution/reference 副本逐个注入单点缺陷，运行官方 verifier/run_verifier.py；mutant 被杀死 = expected_kill 中每个检查都 FAIL。",
+ "ok": true,
+ "summary": {
+  "mutants": 10,
+  "killed": 10,
+  "elapsed_seconds": 257.6
+ },
+ "mutants": [
+  {
+   "id": "M01",
+   "name": "r3-rounds-2-decimals",
+   "description": "r3 改为 2 位小数（floor(v*100+0.5)/100）：快照浮点精度不足，零容差失败",
+   "expected_kill": [
+    "Q01",
+    "Q02",
+    "F10",
+    "S05"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 29,
+   "total": 52,
+   "failed_ids": [
+    "F10",
+    "F13",
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "S05"
+   ],
+   "elapsed_seconds": 25.7
+  },
+  {
+   "id": "M02",
+   "name": "ema-no-sma-seed",
+   "description": "EMA 用首根收盘播种而非 SMA(n)：5/30/60 分钟与短历史场景 EMA/MACD 偏差（1 分钟 300+ 根后已收敛）",
+   "expected_kill": [
+    "Q05",
+    "Q07",
+    "Q16",
+    "S05"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 45,
+   "total": 52,
+   "failed_ids": [
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q10",
+    "Q11",
+    "Q16",
+    "S05"
+   ],
+   "elapsed_seconds": 25.9
+  },
+  {
+   "id": "M03",
+   "name": "rsi-not-wilder",
+   "description": "RSI 用简单累计均值替代 Wilder 平滑：RSI 数值偏差",
+   "expected_kill": [
+    "Q01",
+    "Q16"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 32,
+   "total": 52,
+   "failed_ids": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "S05"
+   ],
+   "elapsed_seconds": 24.6
+  },
+  {
+   "id": "M04",
+   "name": "vwap-no-session-reset",
+   "description": "VWAP 不在交易时段首根（09:30/13:00）重置累计：跨时段累加偏差",
+   "expected_kill": [
+    "Q01",
+    "Q02",
+    "Q16"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 31,
+   "total": 52,
+   "failed_ids": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "S05"
+   ],
+   "elapsed_seconds": 25.7
+  },
+  {
+   "id": "M05",
+   "name": "wrong-60m-buckets",
+   "description": "60 分钟周期误用 30 分钟分桶：60m barCount/聚合/指标错位",
+   "expected_kill": [
+    "Q07"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 49,
+   "total": 52,
+   "failed_ids": [
+    "F04",
+    "Q07",
+    "Q12"
+   ],
+   "elapsed_seconds": 25.6
+  },
+  {
+   "id": "M06",
+   "name": "revealed-299",
+   "description": "reset 初始 revealed 改为 299（少一根）：默认快照、视口、推进、光标全部错位",
+   "expected_kill": [
+    "F02",
+    "F03",
+    "F06",
+    "F08",
+    "Q01",
+    "Q02",
+    "S03",
+    "S05"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 17,
+   "total": 52,
+   "failed_ids": [
+    "V06",
+    "F02",
+    "F03",
+    "F04",
+    "F06",
+    "F07",
+    "F08",
+    "F09",
+    "F10",
+    "F12",
+    "F13",
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q20",
+    "S01",
+    "S03",
+    "S04",
+    "S05",
+    "S06"
+   ],
+   "elapsed_seconds": 26.0
+  },
+  {
+   "id": "M07",
+   "name": "zoom-factor-3",
+   "description": "zoomIn 视口长度改为 floor(len/3)（应为 floor(len/2)）：缩放按钮序列 F06 与 Q13/Q20 视口快照失败",
+   "expected_kill": [
+    "F06",
+    "Q13",
+    "Q20"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 49,
+   "total": 52,
+   "failed_ids": [
+    "F06",
+    "Q13",
+    "Q20"
+   ],
+   "elapsed_seconds": 25.7
+  },
+  {
+   "id": "M08",
+   "name": "crosshair-unclamped",
+   "description": "setCrosshair 不检查越界（越界索引直接保存）：Q16 越界场景异常、F08 离开画布报错、S06 失败",
+   "expected_kill": [
+    "Q16",
+    "F08",
+    "S06"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 47,
+   "total": 52,
+   "failed_ids": [
+    "F08",
+    "Q16",
+    "S01",
+    "S03",
+    "S06"
+   ],
+   "elapsed_seconds": 26.5
+  },
+  {
+   "id": "M09",
+   "name": "localstorage-wrong-key",
+   "description": "布局持久化键名改为 ms_layout（应为 ms_board_layout）：F12 失败",
+   "expected_kill": [
+    "F12"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 51,
+   "total": 52,
+   "failed_ids": [
+    "F12"
+   ],
+   "elapsed_seconds": 26.1
+  },
+  {
+   "id": "M10",
+   "name": "yrange-all-bars",
+   "description": "_yminmax 用全部 bars 而非当前视口：缩放/窄视口后 ymin/ymax 与 oracle 不一致",
+   "expected_kill": [
+    "Q01",
+    "Q13",
+    "Q15"
+   ],
+   "missed_kill": [],
+   "killed": true,
+   "passed": 31,
+   "total": 52,
+   "failed_ids": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15",
+    "Q16",
+    "Q17",
+    "Q18",
+    "Q19",
+    "Q20",
+    "S05"
+   ],
+   "elapsed_seconds": 25.9
+  }
+ ]
+}

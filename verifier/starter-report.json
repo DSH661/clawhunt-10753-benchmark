@@ -1,0 +1,400 @@
+{
+ "format": "ms-verifier-report-v1",
+ "target": "C:\\Users\\17893\\AppData\\Local\\Temp\\opencode\\build\\10753\\pkg\\task\\starter",
+ "task": "10753 星港行情走势数据看板 · Visual Coding 数据看板（困难 · #02028）",
+ "summary": {
+  "total": 52,
+  "passed": 2,
+  "failed": 50,
+  "overall": "FAIL",
+  "groups": {
+   "V": {
+    "title": "视觉",
+    "passed": 1,
+    "total": 12
+   },
+   "F": {
+    "title": "功能",
+    "passed": 0,
+    "total": 14
+   },
+   "Q": {
+    "title": "定量（独立 Python oracle 零容差）",
+    "passed": 0,
+    "total": 20
+   },
+   "S": {
+    "title": "冒烟/运行稳健性",
+    "passed": 1,
+    "total": 6
+   }
+  },
+  "elapsed_seconds": 37.6
+ },
+ "checks": [
+  {
+   "id": "V01",
+   "group": "V",
+   "title": "画布三块内部尺寸 1200×640/140/180、纵向堆叠、主画布显示宽度 ≥900px、总览截图非空",
+   "ok": false,
+   "detail": "missing canvas: cv-main, cv-vol, cv-sub"
+  },
+  {
+   "id": "V02",
+   "group": "V",
+   "title": "1440×900 视口下无横向滚动溢出",
+   "ok": true,
+   "detail": "scrollWidth=1440 bodyScrollWidth=1440 innerWidth=1440 at 1440x900"
+  },
+  {
+   "id": "V03",
+   "group": "V",
+   "title": "1280×720 视口下无横向溢出，三块画布均在视口宽度内且主画布显示宽度 ≥1000px",
+   "ok": false,
+   "detail": "missing canvas"
+  },
+  {
+   "id": "V04",
+   "group": "V",
+   "title": "DOM 契约：工具栏/统计/图例/行情列表 id 齐全、默认控件状态正确、关键数值非空",
+   "ok": false,
+   "detail": "exception: Page.evaluate: TypeError: Cannot read properties of null (reading 'textContent')\n    at eval (eval at evaluate (:377:30), <anonymous>:8:89)\n    at Array.filter (<anonymous>)\n    at eval (eval at evalu"
+  },
+  {
+   "id": "V05",
+   "group": "V",
+   "title": "文字对比度：4 个选择器 WCAG 对比度 ≥ 4.5:1",
+   "ok": false,
+   "detail": "low/missing contrast: ['#board-title', '.stat-label', '#lg-last', '#quote-list th'] | {\"#board-title\": null, \".stat-label\": null, \"#lg-last\": null, \"#quote-list th\": null}"
+  },
+  {
+   "id": "V06",
+   "group": "V",
+   "title": "十字光标（index 280）：主图竖直虚线像素 + #lg-xhair 文本 + 图例 OHLCV/指标零容差 + 截图",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "V07",
+   "group": "V",
+   "title": "主图非空：绘图区亮像素占比 ≥ 2% 且 5-bit 量化颜色 ≥ 12 种",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "V08",
+   "group": "V",
+   "title": "K 线涨跌精确颜色：涨 #E53935 ≥ 1000px、跌 #2EA043 ≥ 1000px（红涨绿跌）",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "V09",
+   "group": "V",
+   "title": "BOLL+MACD 覆盖层：主图 BOLL 中轨色、副图 MACD/信号/柱色、图例行显隐与值、截图",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "V10",
+   "group": "V",
+   "title": "量柱与 RSI：量副图涨/跌量色合计 ≥ 5000px、RSI 副图折线色 ≥ 150px、图例行显隐",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "V11",
+   "group": "V",
+   "title": "1920×1080 宽屏：无横向溢出、主画布不拉伸（900≤宽≤1340）、图例与行情列表可见",
+   "ok": false,
+   "detail": "missing cv-main"
+  },
+  {
+   "id": "V12",
+   "group": "V",
+   "title": "中文标签与文案：标题、必需中文标签、6 标的名称、合成行情、window.__scope 全部存在",
+   "ok": false,
+   "detail": "title '行情走势数据看板（起始骨架）' lacks 星港; missing labels: 标的,周期,副图,MA5,MA20,BOLL,RSI(14),MACD,行情列表,最新,涨跌幅,成交量,星港综合指数,蓝湾科技,红杉能源,金谷农业,青林制造,万维网络; missing 合成行情; missing window.__scope mention"
+  },
+  {
+   "id": "F01",
+   "group": "F",
+   "title": "启动：document.title 含「星港」、window.__scope 11 个方法齐全、3 块画布存在",
+   "ok": false,
+   "detail": "title='行情走势数据看板（起始骨架）' scope=undefined missing=['reset', 'loadSymbol', 'setTimeframe', 'advance', 'snapshot', 'setViewport', 'panBar', 'zoomIn', 'zoomOut', 'setCrosshair', 'setOverlays'] canvases=0"
+  },
+  {
+   "id": "F02",
+   "group": "F",
+   "title": "默认快照元数据：format/seed/symbol/timeframe/revealed/tickIndex/barCount/viewport/layout/day",
+   "ok": false,
+   "detail": "window.__scope.snapshot() unavailable"
+  },
+  {
+   "id": "F03",
+   "group": "F",
+   "title": "标的切换（真实 select）：BLE→HSE→XHG 时快照与 #lg-symbol/#lg-last 同步",
+   "ok": false,
+   "detail": "exception: Page.select_option: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#symbol-select\")\n"
+  },
+  {
+   "id": "F04",
+   "group": "F",
+   "title": "周期切换（真实 select）：5/30/60/1 分钟重聚合 barCount/视口/首尾 bar.i 精确",
+   "ok": false,
+   "detail": "exception: Page.select_option: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#tf-select\")\n"
+  },
+  {
+   "id": "F05",
+   "group": "F",
+   "title": "覆盖层控件（真实点击/选择）：BOLL/MA5/MA20/MACD/关闭/RSI 行显隐与图例值",
+   "ok": false,
+   "detail": "exception: Page.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#chk-boll\")\n"
+  },
+  {
+   "id": "F06",
+   "group": "F",
+   "title": "缩放按钮（真实点击）：放大 60→30→15→10、缩小 10→20，视口精确",
+   "ok": false,
+   "detail": "exception: Page.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#btn-zoomin\")\n"
+  },
+  {
+   "id": "F07",
+   "group": "F",
+   "title": "平移按钮 + follow：左/右 ±10、advance(5) 保持手动视口、再左移",
+   "ok": false,
+   "detail": "exception: Page.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#btn-left\")\n"
+  },
+  {
+   "id": "F08",
+   "group": "F",
+   "title": "鼠标移动十字光标：中心/右缘/左缘索引精确、图例联动、移出画布后归 null",
+   "ok": false,
+   "detail": "exception: Locator.bounding_box: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#cv-main\")\n"
+  },
+  {
+   "id": "F09",
+   "group": "F",
+   "title": "鼠标拖动平移：左拖 2 根槽位→{242,299}，右拖 3 根槽位→{239,296}",
+   "ok": false,
+   "detail": "exception: Locator.bounding_box: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#cv-main\")\n"
+  },
+  {
+   "id": "F10",
+   "group": "F",
+   "title": "行情列表 6 行与 oracle 零容差：最新/涨跌/涨跌幅/成交量文本 + up/down 样式",
+   "ok": false,
+   "detail": "XHG.name=None != '星港综合指数'; XHG.last=None != '994.39'; XHG.chg=None != '-2.13'; XHG.pct=None != '-0.21%'; XHG.vol=None != '502,526'; XHG color class expected down got []/[]"
+  },
+  {
+   "id": "F11",
+   "group": "F",
+   "title": "「开始实时」：300ms 流式推进（约 1s +2..+6）、暂停冻结、继续再推进、按钮文本/active",
+   "ok": false,
+   "detail": "exception: Page.click: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#btn-live\")\n"
+  },
+  {
+   "id": "F12",
+   "group": "F",
+   "title": "localStorage['ms_board_layout'] 持久化：HSE/30/macd/BOLL 刷新后恢复并同步控件与行显隐",
+   "ok": false,
+   "detail": "exception: Page.select_option: Timeout 2500ms exceeded.\nCall log:\n  - waiting for locator(\"#symbol-select\")\n"
+  },
+  {
+   "id": "F13",
+   "group": "F",
+   "title": "统计条与 dayStats：advance(1)/advance(180) 后 8 项文本与 oracle dayStats 一致、涨跌样式",
+   "ok": false,
+   "detail": "exception: Page.evaluate: TypeError: Cannot read properties of undefined (reading 'advance')\n    at eval (eval at evaluate (:377:30), <anonymous>:2:30)\n    at UtilityScript.evaluate (<anonymous>:384:18)\n    at U"
+  },
+  {
+   "id": "F14",
+   "group": "F",
+   "title": "图例条与 legend：默认与切换 BLE 后 20 个 DOM 值与快照 legend 一致（含指标/空值）",
+   "ok": false,
+   "detail": "exception: Page.evaluate: TypeError: Cannot read properties of undefined (reading 'snapshot')\n    at eval (eval at evaluate (:377:30), <anonymous>:5:48)\n    at UtilityScript.evaluate (<anonymous>:384:18)\n    at "
+  },
+  {
+   "id": "Q01",
+   "group": "Q",
+   "title": "默认 reset(20260228)：XHG/1 分/已揭示 300 根/视口 60 根/全套指标与当日统计",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q02",
+   "group": "Q",
+   "title": "流式推进 60 根（revealed 360）：跟随视口右移、当日统计与指标更新",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q03",
+   "group": "Q",
+   "title": "推进 180 根（revealed 480）：第 1 个可见交易日收盘边界（240 根）",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q04",
+   "group": "Q",
+   "title": "推进 181 根（revealed 481）：跨入第 2 个交易日首根（前收/交易日切换）",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q05",
+   "group": "Q",
+   "title": "5 分钟周期 + 推进 120 根（revealed 420）：午休/隔夜不跨段聚合",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q06",
+   "group": "Q",
+   "title": "30 分钟周期 + 推进 400 根（revealed 700）：多日聚合与指标",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q07",
+   "group": "Q",
+   "title": "60 分钟周期 + 推进 600 根（revealed 900）：长周期聚合与 VWAP 时段重置",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q08",
+   "group": "Q",
+   "title": "成分股 BLE/1 分 + 另一 seed 20260302 + 推进 25 根",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q09",
+   "group": "Q",
+   "title": "HSE/5 分 + 推进 700 根：成分股长流聚合",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q10",
+   "group": "Q",
+   "title": "JGA/15 分 + 推进 1000 根：15 分钟聚合与 MACD/BOLL 指标链",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q11",
+   "group": "Q",
+   "title": "QLM/30 分 + 推进 1200 根：30 分钟长历史指标",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q12",
+   "group": "Q",
+   "title": "WVN→切标的 XHG→切 60 分→切回 1 分：四阶段 capture 链",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q13",
+   "group": "Q",
+   "title": "推进 600 根后 放大×2 / 缩小×2：follow 视口长度与右端锁定",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q14",
+   "group": "Q",
+   "title": "平移夹取：panBar(-50) / panBar(-5000) 左界 / panBar(9999) 右界",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q15",
+   "group": "Q",
+   "title": "setViewport(100,333) / 反向 (500,100) 归一为单根 / 再 panBar(30)",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q16",
+   "group": "Q",
+   "title": "十字光标 100 / 450 / 越界 9999 / -1：光标 bar 与指标零容差、越界归 null",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q17",
+   "group": "Q",
+   "title": "overlays 切换 BOLL+MACD → 关闭 MA/副图 → 推进 1 根并平移",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q18",
+   "group": "Q",
+   "title": "推进 1259 根（revealed 1559）：第 6 个可见交易日内长流",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q19",
+   "group": "Q",
+   "title": "越界推进封顶 2520 根 + 缩小×2：全量数据边界与 seed 记录",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "Q20",
+   "group": "Q",
+   "title": "BLE/60 分 推进 2000 → 切 5 分 推进 100 → 光标 450 → 放大 → 左移 20 → 覆盖层 → 推进 7（两次 capture）",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "S01",
+   "group": "S",
+   "title": "综合脚本零错误：0 console error / 0 pageerror / 0 requestfailed 且 window.__scope 可用",
+   "ok": false,
+   "detail": "window.__scope is missing; final snapshot format=None revealed=None"
+  },
+  {
+   "id": "S02",
+   "group": "S",
+   "title": "零外部请求：加载期间全部请求均为同源静态资源（无 http(s) 外链/CDN）",
+   "ok": true,
+   "detail": "all 1 requests same-origin: /index.html"
+  },
+  {
+   "id": "S03",
+   "group": "S",
+   "title": "流式回放 60 步 + 渲染预算：revealed 360 / tickIndex 21600 / 耗时 < 3000ms + 截图",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "S04",
+   "group": "S",
+   "title": "file:// 离线可运行：直接打开 index.html 无异常、window.__scope 正常、默认快照正确",
+   "ok": false,
+   "detail": "file:// loaded: {\"scope\": \"undefined\"} errs=[]"
+  },
+  {
+   "id": "S05",
+   "group": "S",
+   "title": "重放确定性：两次独立加载执行同一脚本，快照逐字段相等且等于独立 Python oracle",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  },
+  {
+   "id": "S06",
+   "group": "S",
+   "title": "健壮性：越界光标 null、advance(0)、zoomOut 到全量 {0,299}、单根视口可快照、损坏 localStorage 恢复默认无报错",
+   "ok": false,
+   "detail": "window.__scope is missing"
+  }
+ ]
+}
