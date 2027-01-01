@@ -1,0 +1,3 @@
+$ bash -n tests/test.sh; bash -n solution/solve.sh
+bash -n tests/test.sh -> exit=0 
+bash -n solution/solve.sh -> exit=0 

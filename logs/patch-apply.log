@@ -1,0 +1,6 @@
+$ copy task/starter/index.html -> <temp>/index.html
+$ cd <temp> && git -c core.autocrlf=false apply --whitespace=nowarn solution/reference-solution.patch
+apply exit=0
+
+compared 10 files byte-for-byte with solution/reference: mismatched=[]
+[OK]

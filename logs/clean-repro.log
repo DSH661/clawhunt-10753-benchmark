@@ -1,0 +1,33 @@
+# clean-repro — #10753 星港行情走势数据看板题包（全新临时拷贝）
+# copy: <temp>/pkg  (source: build/10753/pkg, excluding __pycache__/.work)
+# python: 3.12.10 | node: v22.23.2 | platform: win32
+
+$ python tools/gen_assets.py --check   # rc=0 3.5s
+gen_assets check: OK (6 text assets + 3 PNG wireframes)
+
+$ python tools/gen_goldens.py --check   # rc=0 7.6s
+goldens: OK (20 scenarios, 288213 bytes)
+
+$ python tools/crosscheck.py   # rc=0 0.3s
+crosscheck: 20/20 scenarios identical, 43 snapshots compared, 0 diff -> OK
+
+$ cd solution/reference && node --test tests/market.test.js   # rc=0 0.3s
+# tests 15
+# pass 15
+# fail 0
+
+$ python verifier/run_verifier.py --target solution/reference --out <temp>/report.json --evidence <temp>/evidence   # rc=0 27.2s
+SUMMARY: 52/52 PASS -> PASS (27.0s)
+
+$ python verifier/run_verifier.py --target task/starter --out <temp>/starter.json   # rc=1 38.5s
+SUMMARY: 2/52 PASS -> FAIL (38.3s)
+
+$ python tools/check_package.py --no-write   # rc=0 0.3s
+[1. task] 7/7 checks passed
+[2. solution] 9/9 checks passed
+[3. verification] 11/11 checks passed
+[4. provenance] 8/8 checks passed
+4/4 parts present
+manifest: ok (114 files, 0 missing, 0 extra, 0 mismatched)
+
+# clean-repro: OK

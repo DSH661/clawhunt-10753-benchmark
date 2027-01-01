@@ -1,0 +1,9 @@
+$ python tools/gen_assets.py --check
+gen_assets check: OK (6 text assets + 3 PNG wireframes)
+
+[exit=0]
+
+$ python tools/gen_goldens.py --check
+goldens: OK (20 scenarios, 288213 bytes)
+
+[exit=0]

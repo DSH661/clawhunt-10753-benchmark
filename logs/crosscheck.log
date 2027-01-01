@@ -1,0 +1,24 @@
+$ python tools/crosscheck.py
+  ok   Q01 captures=0 final=1
+  ok   Q02 captures=0 final=1
+  ok   Q03 captures=0 final=1
+  ok   Q04 captures=0 final=1
+  ok   Q05 captures=0 final=1
+  ok   Q06 captures=0 final=1
+  ok   Q07 captures=0 final=1
+  ok   Q08 captures=0 final=1
+  ok   Q09 captures=0 final=1
+  ok   Q10 captures=0 final=1
+  ok   Q11 captures=0 final=1
+  ok   Q12 captures=4 final=1
+  ok   Q13 captures=4 final=1
+  ok   Q14 captures=3 final=1
+  ok   Q15 captures=3 final=1
+  ok   Q16 captures=4 final=1
+  ok   Q17 captures=3 final=1
+  ok   Q18 captures=0 final=1
+  ok   Q19 captures=0 final=1
+  ok   Q20 captures=2 final=1
+crosscheck: 20/20 scenarios identical, 43 snapshots compared, 0 diff -> OK
+
+[exit=0]

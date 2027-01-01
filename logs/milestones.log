@@ -1,0 +1,38 @@
+﻿$ # milestones M0-M5 checkpoints (#10753) — real verifier subset runs
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m0.py
+[M0 baseline (starter)] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\task\starter | 6 checks asserted (2 pass, 4 expected-fail) | verifier exit=1 | 6.1s
+  report overall (subset): FAIL 2/6  groups={"V": "1/2", "F": "0/1", "Q": "0/1", "S": "1/2"}
+[M0 baseline (starter)] OK
+  tools/gen_assets.py --check -> exit=0 | gen_assets check: OK (6 text assets + 3 PNG wireframes)
+  tools/gen_goldens.py --check -> exit=0 | goldens: OK (20 scenarios, 288213 bytes)
+  tools/crosscheck.py -> exit=0 | crosscheck: 20/20 scenarios identical, 43 snapshots compared, 0 diff -> OK
+[M0 baseline (assets/goldens/crosscheck)] OK
+[exit=0]
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m1.py
+[M1 data/indicators Q01-Q11] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 11 checks asserted (11 pass, 0 expected-fail) | verifier exit=0 | 9.0s
+  report overall (subset): PASS 11/11  groups={"V": "0/0", "F": "0/0", "Q": "11/11", "S": "0/0"}
+[M1 data/indicators Q01-Q11] OK
+[exit=0]
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m2.py
+[M2 state machine Q12-Q20] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 9 checks asserted (9 pass, 0 expected-fail) | verifier exit=0 | 10.0s
+  report overall (subset): PASS 9/9  groups={"V": "0/0", "F": "0/0", "Q": "9/9", "S": "0/0"}
+[M2 state machine Q12-Q20] OK
+[exit=0]
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m3.py
+[M3 visual V01-V12] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 12 checks asserted (12 pass, 0 expected-fail) | verifier exit=0 | 5.4s
+  report overall (subset): PASS 12/12  groups={"V": "12/12", "F": "0/0", "Q": "0/0", "S": "0/0"}
+[M3 visual V01-V12] OK
+[exit=0]
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m4.py
+[M4 interactions F01-F14] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 14 checks asserted (14 pass, 0 expected-fail) | verifier exit=0 | 15.8s
+  report overall (subset): PASS 14/14  groups={"V": "0/0", "F": "14/14", "Q": "0/0", "S": "0/0"}
+[M4 interactions F01-F14] OK
+[exit=0]
+$ C:\Users\17893\AppData\Local\Temp\opencode\venv312\Scripts\python.exe -X utf8 milestones/checkpoints/checkpoint_m5.py
+[M5 robustness S01-S06] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 6 checks asserted (6 pass, 0 expected-fail) | verifier exit=0 | 8.3s
+  report overall (subset): PASS 6/6  groups={"V": "0/0", "F": "0/0", "Q": "0/0", "S": "6/6"}
+[M5 robustness S01-S06] OK
+[M5 full 52/52] target=C:\Users\17893\AppData\Local\Temp\opencode\build\10753\pkg\solution\reference | 4 checks asserted (4 pass, 0 expected-fail) | verifier exit=0 | 26.1s
+  report overall (subset): PASS 52/52  groups={"V": "12/12", "F": "14/14", "Q": "20/20", "S": "6/6"}
+[M5 full 52/52] OK
+[exit=0]

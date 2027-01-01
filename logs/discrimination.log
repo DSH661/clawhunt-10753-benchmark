@@ -1,0 +1,14 @@
+$ python verifier/check_discrimination.py
+OK  ALT expected=PASS actual=PASS passed=52/52 failed=0 missed_must_fail=[] broken_must_pass=[] (26.8s)
+OK  S1  expected=FAIL actual=FAIL passed=47/52 failed=5 missed_must_fail=[] broken_must_pass=[] (25.5s)
+OK  S2  expected=FAIL actual=FAIL passed=19/52 failed=33 missed_must_fail=[] broken_must_pass=[] (26.6s)
+OK  S3  expected=FAIL actual=FAIL passed=45/52 failed=7 missed_must_fail=[] broken_must_pass=[] (27.3s)
+OK  S4  expected=FAIL actual=FAIL passed=42/52 failed=10 missed_must_fail=[] broken_must_pass=[] (27.4s)
+OK  S5  expected=FAIL actual=FAIL passed=47/52 failed=5 missed_must_fail=[] broken_must_pass=[] (25.9s)
+OK  S6  expected=FAIL actual=FAIL passed=28/52 failed=24 missed_must_fail=[] broken_must_pass=[] (25.9s)
+OK  S7  expected=FAIL actual=FAIL passed=29/52 failed=23 missed_must_fail=[] broken_must_pass=[] (24.4s)
+OK  S8  expected=FAIL actual=FAIL passed=50/52 failed=2 missed_must_fail=[] broken_must_pass=[] (25.6s)
+OK  S9  expected=FAIL actual=FAIL passed=41/52 failed=11 missed_must_fail=[] broken_must_pass=[] (25.3s)
+discrimination: ALL OK (10 variants, 260.6s)
+
+[exit=0 elapsed=260.7s]

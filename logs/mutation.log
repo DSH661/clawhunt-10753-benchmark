@@ -1,0 +1,14 @@
+$ python tools/mutate_tests.py
+KILLED M01  passed=29/52 failed=23 missed=[] (25.7s) | r3-rounds-2-decimals
+KILLED M02  passed=45/52 failed=7 missed=[] (25.9s) | ema-no-sma-seed
+KILLED M03  passed=32/52 failed=20 missed=[] (24.6s) | rsi-not-wilder
+KILLED M04  passed=31/52 failed=21 missed=[] (25.7s) | vwap-no-session-reset
+KILLED M05  passed=49/52 failed=3 missed=[] (25.6s) | wrong-60m-buckets
+KILLED M06  passed=17/52 failed=35 missed=[] (26.0s) | revealed-299
+KILLED M07  passed=49/52 failed=3 missed=[] (25.7s) | zoom-factor-3
+KILLED M08  passed=47/52 failed=5 missed=[] (26.5s) | crosshair-unclamped
+KILLED M09  passed=51/52 failed=1 missed=[] (26.1s) | localstorage-wrong-key
+KILLED M10  passed=31/52 failed=21 missed=[] (25.9s) | yrange-all-bars
+mutation: ALL KILLED (10/10 killed, 257.6s)
+
+[exit=0 elapsed=257.7s]

@@ -1,0 +1,58 @@
+$ python verifier/run_verifier.py --target trials/10753/model-trial-1/workspace --out trial/model-trial/verifier-report.json
+target: C:\Users\17893\AppData\Local\Temp\opencode\trials\10753\model-trial-1\workspace
+  PASS V01 画布三块内部尺寸 1200×640/140/180、纵向堆叠、主画布显示宽度 ≥900px、总览截图非空 | main 1286.0x685.9 internal 1200x640 vol 1286.0x151.0 sub 1286.0x193.9 shot={"std": 23.67, "colors": 2122, "size": 123891, "w": 1440, "h": 900}
+  PASS V02 1440×900 视口下无横向滚动溢出 | scrollWidth=1440 bodyScrollWidth=1440 innerWidth=1440 at 1440x900
+  PASS V03 1280×720 视口下无横向溢出，三块画布均在视口宽度内且主画布显示宽度 ≥1000px | 1280x720 main width 1246.0 right 1263.0 sw=1280
+  PASS V04 DOM 契约：工具栏/统计/图例/行情列表 id 齐全、默认控件状态正确、关键数值非空 | ids ok, rows=6 filled=6, defaults ok, title=星港行情走势数据看板
+  PASS V05 文字对比度：4 个选择器 WCAG 对比度 ≥ 4.5:1 | {"#board-title": 17.09, ".stat-label": 6.96, "#lg-last": 17.06, "#quote-list th": 6.96}
+  PASS V06 十字光标（index 280）：主图竖直虚线像素 + #lg-xhair 文本 + 图例 OHLCV/指标零容差 + 截图 | crosshair px=252 xhair=第 280 根 @ 15:10（十字光标） legend 20/20 zero-tol shot={"std": 23.71, "colors": 2146, "size": 126610, "w": 1440, "h": 900}
+  PASS V07 主图非空：绘图区亮像素占比 ≥ 2% 且 5-bit 量化颜色 ≥ 12 种 | bright=37466/549072 (6.82%) colors=37 (need >=2%, >=12)
+  PASS V08 K 线涨跌精确颜色：涨 #E53935 ≥ 1000px、跌 #2EA043 ≥ 1000px（红涨绿跌） | up(#E53935)=15641 down(#2EA043)=14369 (need >=1000 each)
+  PASS V09 BOLL+MACD 覆盖层：主图 BOLL 中轨色、副图 MACD/信号/柱色、图例行显隐与值、截图 | bollMid=1450 macd=1440 signal=1478 hist=3574 rows ok shot={"std": 22.18, "colors": 1959, "size": 151298, "w": 1440, "h": 900}
+  PASS V10 量柱与 RSI：量副图涨/跌量色合计 ≥ 5000px、RSI 副图折线色 ≥ 150px、图例行显隐 | volUp=43812 volDown=41148 rsi=1453 rows rsi visible/macd hidden
+  PASS V11 1920×1080 宽屏：无横向溢出、主画布不拉伸（900≤宽≤1340）、图例与行情列表可见 | 1920x1080 main width 1286.0 sw=1920 legend+quote visible
+  PASS V12 中文标签与文案：标题、必需中文标签、6 标的名称、合成行情、window.__scope 全部存在 | title='星港行情走势数据看板' labels 18/18 footer ok
+  PASS F01 启动：document.title 含「星港」、window.__scope 11 个方法齐全、3 块画布存在 | title='星港行情走势数据看板' scope=object missing=[] canvases=3
+  PASS F02 默认快照元数据：format/seed/symbol/timeframe/revealed/tickIndex/barCount/viewport/layout/day | seed=20260228 symbol=XHG tf=1 revealed=300 bars=300 viewport={'first': 240, 'last': 299} day=1
+  PASS F03 标的切换（真实 select）：BLE→HSE→XHG 时快照与 #lg-symbol/#lg-last 同步 | BLE/HSE/XHG select synced (lg-last=94.79)
+  PASS F04 周期切换（真实 select）：5/30/60/1 分钟重聚合 barCount/视口/首尾 bar.i 精确 | tf 5/30/60/1 counts=[60, 10, 5, 300] last i=[295, 270, 240, 299]
+  PASS F05 覆盖层控件（真实点击/选择）：BOLL/MA5/MA20/MACD/关闭/RSI 行显隐与图例值 | overlay controls: boll/ma5/ma20/macd/off/rsi row visibility and legend values ok
+  PASS F06 缩放按钮（真实点击）：放大 60→30→15→10、缩小 10→20，视口精确 | zoom sequence viewports=[{"first": 270, "last": 299}, {"first": 240, "last": 299}, {"first": 270, "last": 299}, {"first": 285, "last": 299}, {"first": 290, "las
+  PASS F07 平移按钮 + follow：左/右 ±10、advance(5) 保持手动视口、再左移 | pan viewports=[{"first": 230, "last": 289}, {"first": 240, "last": 299}, {"first": 240, "last": 299}, {"first": 230, "last": 289}]
+  PASS F08 鼠标移动十字光标：中心/右缘/左缘索引精确、图例联动、移出画布后归 null | mouse crosshair indexes={"center": 268, "right": 299, "left": 240, "leave": null} leave=null
+  PASS F09 鼠标拖动平移：左拖 2 根槽位→{242,299}，右拖 3 根槽位→{239,296} | drag left vp={"first": 242, "last": 299}, drag right vp={"first": 239, "last": 296}
+  FAIL F10 行情列表 6 行与 oracle 零容差：最新/涨跌/涨跌幅/成交量文本 + up/down 样式 | BLE.pct='-0.30%' != '-0.31%'; JGA.last='22.72' != '22.73'
+  PASS F11 「开始实时」：300ms 流式推进（约 1s +2..+6）、暂停冻结、继续再推进、按钮文本/active | live +3 in 1s, paused at 303 stable 700ms, resumed to 305
+  PASS F12 localStorage['ms_board_layout'] 持久化：HSE/30/macd/BOLL 刷新后恢复并同步控件与行显隐 | stored={"symbol":"HSE","timeframe":"30","sub":"macd","ma5":true,"ma20":true,"boll":true} restored HSE/30/macd/boll rows ok
+  PASS F13 统计条与 dayStats：advance(1)/advance(180) 后 8 项文本与 oracle dayStats 一致、涨跌样式 | stats vs oracle: day=1 close=994.84 chg=+2.94 vol=30,581,850 | day=2 close=986.87 chg=+7.11 vol=492,881
+  PASS F14 图例条与 legend：默认与切换 BLE 后 20 个 DOM 值与快照 legend 一致（含指标/空值） | legend DOM matched XHG (20/20) and BLE (20/20), last XHG=994.39 BLE=94.79
+  PASS Q01 默认 reset(20260228)：XHG/1 分/已揭示 300 根/视口 60 根/全套指标与当日统计 | captures=0 final ok | bars=300 viewport=240..299 legend.c=994.394
+  PASS Q02 流式推进 60 根（revealed 360）：跟随视口右移、当日统计与指标更新 | captures=0 final ok | bars=360 viewport=300..359 legend.c=1023.776
+  PASS Q03 推进 180 根（revealed 480）：第 1 个可见交易日收盘边界（240 根） | captures=0 final ok | bars=480 viewport=420..479 legend.c=979.762
+  PASS Q04 推进 181 根（revealed 481）：跨入第 2 个交易日首根（前收/交易日切换） | captures=0 final ok | bars=481 viewport=421..480 legend.c=986.873
+  PASS Q05 5 分钟周期 + 推进 120 根（revealed 420）：午休/隔夜不跨段聚合 | captures=0 final ok | bars=84 viewport=24..83 legend.c=995.983
+  PASS Q06 30 分钟周期 + 推进 400 根（revealed 700）：多日聚合与指标 | captures=0 final ok | bars=24 viewport=14..23 legend.c=1046.494
+  PASS Q07 60 分钟周期 + 推进 600 根（revealed 900）：长周期聚合与 VWAP 时段重置 | captures=0 final ok | bars=15 viewport=10..14 legend.c=1068.271
+  PASS Q08 成分股 BLE/1 分 + 另一 seed 20260302 + 推进 25 根 | captures=0 final ok | bars=325 viewport=265..324 legend.c=98.537
+  PASS Q09 HSE/5 分 + 推进 700 根：成分股长流聚合 | captures=0 final ok | bars=200 viewport=140..199 legend.c=44.339
+  PASS Q10 JGA/15 分 + 推进 1000 根：15 分钟聚合与 MACD/BOLL 指标链 | captures=0 final ok | bars=87 viewport=67..86 legend.c=26.167
+  PASS Q11 QLM/30 分 + 推进 1200 根：30 分钟长历史指标 | captures=0 final ok | bars=50 viewport=40..49 legend.c=114.375
+  PASS Q12 WVN→切标的 XHG→切 60 分→切回 1 分：四阶段 capture 链 | captures=4 final ok | bars=600 viewport=540..599 legend.c=1019.091
+  PASS Q13 推进 600 根后 放大×2 / 缩小×2：follow 视口长度与右端锁定 | captures=4 final ok | bars=900 viewport=840..899 legend.c=1068.271
+  PASS Q14 平移夹取：panBar(-50) / panBar(-5000) 左界 / panBar(9999) 右界 | captures=3 final ok | bars=900 viewport=840..899 legend.c=1068.271
+  PASS Q15 setViewport(100,333) / 反向 (500,100) 归一为单根 / 再 panBar(30) | captures=3 final ok | bars=1200 viewport=130..130 legend.c=1099.154
+  PASS Q16 十字光标 100 / 450 / 越界 9999 / -1：光标 bar 与指标零容差、越界归 null | captures=4 final ok | bars=800 viewport=740..799 legend.c=1077.223
+  PASS Q17 overlays 切换 BOLL+MACD → 关闭 MA/副图 → 推进 1 根并平移 | captures=3 final ok | bars=601 viewport=536..595 legend.c=1017.537
+  PASS Q18 推进 1259 根（revealed 1559）：第 6 个可见交易日内长流 | captures=0 final ok | bars=1559 viewport=1499..1558 legend.c=1124.736
+  PASS Q19 越界推进封顶 2520 根 + 缩小×2：全量数据边界与 seed 记录 | captures=0 final ok | bars=2520 viewport=2280..2519 legend.c=1308.288
+  PASS Q20 BLE/60 分 推进 2000 → 切 5 分 推进 100 → 光标 450 → 放大 → 左移 20 → 覆盖层 → 推进 7（两次 capture） | captures=2 final ok | bars=482 viewport=430..459 legend.c=146.415
+  PASS S01 综合脚本零错误：0 console error / 0 pageerror / 0 requestfailed 且 window.__scope 可用 | 0 console/page/request errors across 14-step script (errs=0 reqs=7)
+  PASS S02 零外部请求：加载期间全部请求均为同源静态资源（无 http(s) 外链/CDN） | all 7 requests same-origin: /css/style.css,/index.html,/js/app.js,/js/chart.js,/js/data.js,/js/engine.js,/js/indicators.js
+  PASS S03 流式回放 60 步 + 渲染预算：revealed 360 / tickIndex 21600 / 耗时 < 3000ms + 截图 | 60 advances+renders+setCrosshair in 49.2ms (<3000ms), revealed=360, tickIndex=21600, shot={"std": 22.44, "colors": 1916, "size": 120951, "w": 1440, "h": 900}
+  PASS S04 file:// 离线可运行：直接打开 index.html 无异常、window.__scope 正常、默认快照正确 | file:// loaded: {"scope": "object", "format": "ms-snapshot-v1", "revealed": 300, "symbol": "XHG", "seed": 20260228, "bars": 300, "vp": {"first": 240, "last": 29
+  PASS S05 重放确定性：两次独立加载执行同一脚本，快照逐字段相等且等于独立 Python oracle | 2 independent loads identical & == oracle | symbol=HSE tf=15 bars=72 vp={'first': 62, 'last': 71} crosshair=20
+  PASS S06 健壮性：越界光标 null、advance(0)、zoomOut 到全量 {0,299}、单根视口可快照、损坏 localStorage 恢复默认无报错 | edge cases ok: crosshair nulls, advance(0)=300, zoomOut->{0,299}, single viewport, corrupt localStorage -> defaults, errs=0
+groups: V=12/12 F=13/14 Q=20/20 S=6/6
+SUMMARY: 51/52 PASS -> FAIL (25.9s)
+
+exit=1 elapsed=26.0s
