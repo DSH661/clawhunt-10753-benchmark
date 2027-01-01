@@ -1,0 +1,38 @@
+{
+ "id": "S3",
+ "name": "指标近似（EMA 用首根收盘播种而非 SMA(n)）",
+ "description": "EMA 不以 SMA(n) 播种，直接以 bars[0].c 起迭代：历史较短的 5/30/60 分钟与跨光标场景偏差明显（1 分钟 300+ 根后指数平滑已收敛到 3 位小数相同，故 Q01 仍过）；Q05/Q06/Q07/Q10/Q11/Q16/S05 失败。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "Q05",
+  "Q06",
+  "Q07",
+  "Q10",
+  "Q11",
+  "Q16",
+  "S05"
+ ],
+ "must_pass": [
+  "V07",
+  "V08",
+  "V09",
+  "V10",
+  "F02",
+  "F03",
+  "F06",
+  "F08",
+  "F10",
+  "F14",
+  "S01",
+  "S02"
+ ],
+ "patches": [
+  {
+   "file": "js/indicators.js",
+   "find": "    var sum = 0.0;\n    for (var i = 0; i < n; i++) sum = sum + bars[i].c;\n    var val = sum / n;\n    out[n - 1] = val;",
+   "replace": "    var val = bars[0].c;\n    out[n - 1] = val;"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
