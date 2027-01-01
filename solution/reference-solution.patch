@@ -1,0 +1,1989 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..9294697
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,53 @@
++# 星港行情走势数据看板 — 参考成品（solution/reference）
++
++零依赖静态站点：原生 HTML/CSS/JS + Canvas 2D，**无任何外部请求、无构建步骤、无第三方库**，离线可运行。
++严格实现 `task/docs/MARKET_SPEC.md`（MARKET_SPEC v1）。
++
++## 启动
++
++```bash
++# 方式一：本地静态服务（推荐）
++python -m http.server 8080
++# 浏览器打开 http://127.0.0.1:8080/
++
++# 方式二：直接双击 index.html（file:// 亦可运行，localStorage 不可用时自动降级）
++```
++
++## 操作说明
++
++- **标的**：XHG 星港综合指数（加权指数，由 5 只成分股逐 tick 合成）+ BLE/HSE/JGA/QLM/WVN 5 只成分股。
++- **周期**：1 / 5 / 30 / 60 分钟（由 1 分钟 bar 按交易时段聚合，午休 90 分钟不跨段）。
++- **覆盖层**：MA5 / MA20 / BOLL(20,2) 复选框；副图切换 RSI(14) / MACD(12,26,9) / 关闭。
++- **缩放/平移**：放大、缩小、‹ › 按钮；在 K 线主图上按住拖动可平移；十字光标随鼠标移动并在图例条给出该 bar 的 OHLCV 与全部指标。
++- **实时回放**：「开始实时」按钮每 300ms 揭示 1 根新的 1 分钟 bar（跟随右端）；再次点击暂停。
++- **布局持久化**：标的/周期/覆盖层写入 `localStorage['ms_board_layout']`，刷新后恢复（损坏 JSON 自动忽略）。
++- 顶部 8 项当日统计（交易日/开盘/最高/最低/前收/成交量/涨跌/涨跌幅）与下方行情列表（6 行）随状态同步。
++
++## 自动化验收接口 `window.__scope`
++
++`reset(seed, opts)`、`loadSymbol(code)`、`setTimeframe(tf)`、`advance(n)`、`snapshot()`、`setViewport(first, last)`、
++`panBar(delta)`、`zoomIn()`、`zoomOut()`、`setCrosshair(index)`、`setOverlays(obj)`。快照格式 `ms-snapshot-v1`
++（所有浮点经 `r3 = floor(v*1000+0.5)/1000` 舍入）。完整语义见 `task/docs/MARKET_SPEC.md`。
++
++## 自测（Node 22，无需浏览器）
++
++```bash
++node --test tests/market.test.js
++```
++
++- 15 项断言：PRNG 向量、合成指数除数、午休 91 分钟跳空、多周期聚合计数、舍入、指标 null 边界、
++  `tests/fixtures/engine-goldens.json`（独立 Python oracle 生成）4 个场景逐字段零容差比对等。
++
++## 文件
++
++| 文件 | 职责 |
++|---|---|
++| `index.html` | DOM 契约（工具栏/统计/3 画布/图例/行情列表 + 全部 id） |
++| `css/style.css` | 深色金融风布局与配色（正文对比度 ≥ 4.5:1） |
++| `js/data.js` | mulberry32 PRNG、6 条标的 tick 流、指数除数、1m/多周期聚合、r3 |
++| `js/indicators.js` | SMA / EMA(播种) / RSI(Wilder) / MACD(12,26,9) / BOLL(20,2) / VWAP(时段重置) |
++| `js/engine.js` | 状态机：reset/loadSymbol/setTimeframe/advance/viewport/pan/zoom/crosshair/overlays/snapshot |
++| `js/chart.js` | Canvas 渲染器（主图 K 线+均线+BOLL+最新价线+十字光标；量副图；RSI/MACD 副图） |
++| `js/app.js` | DOM 装配、交互事件、localStorage 持久化、`window.__scope` |
++| `tests/market.test.js` | Node 自测（15 项） |
++| `tests/fixtures/engine-goldens.json` | 4 场景固定快照（由 oracle 生成，勿手改） |
+diff --git a/css/style.css b/css/style.css
+new file mode 100644
+index 0000000..be37204
+--- /dev/null
++++ b/css/style.css
+@@ -0,0 +1,144 @@
++/* ============================================================
++ * ms style — 「星港行情走势数据看板」（MARKET_SPEC v1 配色：深色金融风）
++ * 对比度约束：正文/标签文字与背景对比度 ≥ 4.5:1
++ * ============================================================ */
++:root {
++  --bg: #0B1220;
++  --panel: #0F172A;
++  --line: #1E293B;
++  --txt: #E2E8F0;
++  --muted: #94A3B8;
++  --axis: #64748B;
++  --up: #E53935;
++  --down: #2EA043;
++}
++
++* { box-sizing: border-box; }
++html, body {
++  margin: 0;
++  padding: 0;
++  background: var(--bg);
++  color: var(--txt);
++  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
++  font-size: 14px;
++}
++
++header {
++  padding: 10px 16px 8px;
++  border-bottom: 1px solid var(--line);
++  background: #0D1526;
++}
++h1 {
++  margin: 0 0 8px;
++  font-size: 18px;
++  font-weight: 600;
++  color: #F8FAFC;
++}
++h2 { font-size: 14px; margin: 6px 0; color: #E2E8F0; }
++
++.toolbar {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 10px;
++  align-items: center;
++  font-size: 13px;
++  color: var(--muted);
++}
++.toolbar select {
++  background: #101A2E;
++  color: var(--txt);
++  border: 1px solid var(--line);
++  border-radius: 4px;
++  padding: 3px 6px;
++  font-size: 13px;
++}
++.toolbar .chk { display: inline-flex; align-items: center; gap: 4px; }
++.toolbar button {
++  background: #16223A;
++  color: var(--txt);
++  border: 1px solid var(--line);
++  border-radius: 4px;
++  padding: 3px 10px;
++  cursor: pointer;
++  font-size: 13px;
++}
++.toolbar button:hover { background: #1E2E4C; }
++.toolbar button.live.active { background: #7F1D1D; border-color: #B3534F; color: #FEE2E2; }
++
++main { padding: 10px 16px 20px; max-width: 1320px; }
++
++.stats {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 14px;
++  padding: 8px 12px;
++  background: var(--panel);
++  border: 1px solid var(--line);
++  border-radius: 6px;
++  margin-bottom: 10px;
++}
++.stat { display: flex; flex-direction: column; min-width: 64px; }
++.stat-label { font-size: 12px; color: var(--muted); }
++.stat-value { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--txt); }
++
++.chart-stack {
++  display: flex;
++  flex-direction: column;
++  background: var(--panel);
++  border: 1px solid var(--line);
++  border-radius: 6px;
++  padding: 6px;
++}
++.chart-stack canvas {
++  display: block;
++  width: 100%;
++  height: auto;
++}
++
++.legend {
++  background: var(--panel);
++  border: 1px solid var(--line);
++  border-radius: 6px;
++  padding: 8px 12px;
++  margin-top: 10px;
++}
++.lg-primary { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
++.lg-name { color: var(--muted); font-size: 13px; }
++.lg-big { font-size: 20px; font-weight: 700; }
++.lg-change { font-variant-numeric: tabular-nums; }
++.lg-xhair { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
++.lg-grid { display: flex; flex-wrap: wrap; gap: 6px 18px; }
++.lg-row { display: inline-flex; gap: 6px; font-size: 12px; }
++.lg-label { color: var(--muted); }
++.lg-value { color: var(--txt); font-variant-numeric: tabular-nums; }
++
++.quote-panel {
++  background: var(--panel);
++  border: 1px solid var(--line);
++  border-radius: 6px;
++  padding: 8px 12px 12px;
++  margin-top: 10px;
++}
++#quote-list { border-collapse: collapse; width: 100%; font-size: 13px; }
++#quote-list th, #quote-list td {
++  text-align: right;
++  padding: 4px 10px;
++  border-bottom: 1px solid var(--line);
++  font-variant-numeric: tabular-nums;
++}
++#quote-list th { cursor: pointer; color: var(--muted); font-weight: 500; user-select: none; }
++#quote-list th:hover { color: var(--txt); }
++#quote-list th:first-child, #quote-list td:first-child { text-align: left; }
++#quote-list th:nth-child(2), #quote-list td:nth-child(2) { text-align: left; }
++
++.up { color: var(--up); }
++.down { color: var(--down); }
++.flat { color: var(--txt); }
++.hidden { display: none !important; }
++
++footer {
++  padding: 8px 16px 16px;
++  color: var(--axis);
++  font-size: 12px;
++}
++footer code { color: var(--muted); }
+diff --git a/index.html b/index.html
+index 5a7a07e..13185a2 100644
+--- a/index.html
++++ b/index.html
+@@ -3,13 +3,129 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <title>行情走势数据看板（起始骨架）</title>
+-  <style>
+-    body { margin: 0; padding: 20px; background: #0B1220; color: #E2E8F0; font-family: sans-serif; }
+-  </style>
++  <title>星港行情走势数据看板</title>
++  <link rel="icon" href="data:,">
++  <link rel="stylesheet" href="css/style.css">
+ </head>
+ <body>
+-  <h1>行情走势数据看板（起始骨架）</h1>
+-  <p>请在起始工作区基础上实现完整题目（见任务说明 TASK.md 与 docs/MARKET_SPEC.md）。此页面为占位基线，预期判分接近全失败。</p>
++  <header>
++    <h1 id="board-title">星港行情走势数据看板</h1>
++    <div id="toolbar" class="toolbar">
++      <label>标的
++        <select id="symbol-select">
++          <option value="XHG">XHG 星港综合指数</option>
++          <option value="BLE">BLE 蓝湾科技</option>
++          <option value="HSE">HSE 红杉能源</option>
++          <option value="JGA">JGA 金谷农业</option>
++          <option value="QLM">QLM 青林制造</option>
++          <option value="WVN">WVN 万维网络</option>
++        </select>
++      </label>
++      <label>周期
++        <select id="tf-select">
++          <option value="1">1 分</option>
++          <option value="5">5 分</option>
++          <option value="30">30 分</option>
++          <option value="60">60 分</option>
++        </select>
++      </label>
++      <label class="chk"><input type="checkbox" id="chk-ma5" checked> MA5</label>
++      <label class="chk"><input type="checkbox" id="chk-ma20" checked> MA20</label>
++      <label class="chk"><input type="checkbox" id="chk-boll"> BOLL</label>
++      <label>副图
++        <select id="sub-select">
++          <option value="rsi">RSI(14)</option>
++          <option value="macd">MACD</option>
++          <option value="off">关闭</option>
++        </select>
++      </label>
++      <button id="btn-zoomin" type="button">放大</button>
++      <button id="btn-zoomout" type="button">缩小</button>
++      <button id="btn-left" type="button">‹</button>
++      <button id="btn-right" type="button">›</button>
++      <button id="btn-live" type="button" class="live">开始实时</button>
++    </div>
++  </header>
++
++  <main>
++    <div id="stats-panel" class="stats">
++      <div class="stat"><span class="stat-label">交易日</span><span class="stat-value" id="st-day">—</span></div>
++      <div class="stat"><span class="stat-label">开盘</span><span class="stat-value" id="st-open">—</span></div>
++      <div class="stat"><span class="stat-label">最高</span><span class="stat-value up" id="st-high">—</span></div>
++      <div class="stat"><span class="stat-label">最低</span><span class="stat-value down" id="st-low">—</span></div>
++      <div class="stat"><span class="stat-label">前收</span><span class="stat-value" id="st-prevclose">—</span></div>
++      <div class="stat"><span class="stat-label">成交量</span><span class="stat-value" id="st-vol">—</span></div>
++      <div class="stat"><span class="stat-label">涨跌</span><span class="stat-value" id="st-chg">—</span></div>
++      <div class="stat"><span class="stat-label">涨跌幅</span><span class="stat-value" id="st-pct">—</span></div>
++    </div>
++
++    <div id="chart-stack" class="chart-stack">
++      <canvas id="cv-main" width="1200" height="640" aria-label="K 线主图"></canvas>
++      <canvas id="cv-vol" width="1200" height="140" aria-label="成交量副图"></canvas>
++      <canvas id="cv-sub" width="1200" height="180" aria-label="技术指标副图"></canvas>
++    </div>
++
++    <div id="legend" class="legend">
++      <div class="lg-primary">
++        <span class="lg-name" id="lg-symbol">—</span>
++        <span class="lg-big" id="lg-last">—</span>
++        <span class="lg-change" id="lg-change">—</span>
++        <span class="lg-change" id="lg-change-pct">—</span>
++        <span class="lg-xhair hidden" id="lg-xhair"></span>
++      </div>
++      <div class="lg-grid">
++        <div class="lg-row" id="r-sma5"><span class="lg-label">MA5</span><span class="lg-value" id="lg-sma5">—</span></div>
++        <div class="lg-row" id="r-sma20"><span class="lg-label">MA20</span><span class="lg-value" id="lg-sma20">—</span></div>
++        <div class="lg-row" id="r-ema12"><span class="lg-label">EMA12</span><span class="lg-value" id="lg-ema12">—</span></div>
++        <div class="lg-row" id="r-ema26"><span class="lg-label">EMA26</span><span class="lg-value" id="lg-ema26">—</span></div>
++        <div class="lg-row" id="r-rsi14"><span class="lg-label">RSI14</span><span class="lg-value" id="lg-rsi14">—</span></div>
++        <div class="lg-row" id="r-macd"><span class="lg-label">MACD</span><span class="lg-value" id="lg-macd">—</span></div>
++        <div class="lg-row" id="r-macd-signal"><span class="lg-label">MACD信号</span><span class="lg-value" id="lg-macd-signal">—</span></div>
++        <div class="lg-row" id="r-macd-hist"><span class="lg-label">MACD柱</span><span class="lg-value" id="lg-macd-hist">—</span></div>
++        <div class="lg-row" id="r-boll-mid"><span class="lg-label">BOLL中轨</span><span class="lg-value" id="lg-boll-mid">—</span></div>
++        <div class="lg-row" id="r-boll-up"><span class="lg-label">BOLL上轨</span><span class="lg-value" id="lg-boll-up">—</span></div>
++        <div class="lg-row" id="r-boll-down"><span class="lg-label">BOLL下轨</span><span class="lg-value" id="lg-boll-down">—</span></div>
++        <div class="lg-row" id="r-vwap"><span class="lg-label">VWAP</span><span class="lg-value" id="lg-vwap">—</span></div>
++        <div class="lg-row"><span class="lg-label">最新-开盘</span><span class="lg-value" id="lg-open">—</span></div>
++        <div class="lg-row"><span class="lg-label">最新-最高</span><span class="lg-value" id="lg-high">—</span></div>
++        <div class="lg-row"><span class="lg-label">最新-最低</span><span class="lg-value" id="lg-low">—</span></div>
++        <div class="lg-row"><span class="lg-label">最新-成交量</span><span class="lg-value" id="lg-vol">—</span></div>
++      </div>
++    </div>
++
++    <div id="quote-panel" class="quote-panel">
++      <h2>行情列表</h2>
++      <table id="quote-list">
++        <thead>
++          <tr>
++            <th data-sort="code">代码</th>
++            <th data-sort="name">名称</th>
++            <th data-sort="last">最新</th>
++            <th data-sort="chg">涨跌</th>
++            <th data-sort="pct">涨跌幅</th>
++            <th data-sort="vol">成交量</th>
++          </tr>
++        </thead>
++        <tbody>
++          <tr id="q-XHG"><td>XHG</td><td id="q-XHG-name">星港综合指数</td><td id="q-XHG-last">—</td><td id="q-XHG-chg">—</td><td id="q-XHG-pct">—</td><td id="q-XHG-vol">—</td></tr>
++          <tr id="q-BLE"><td>BLE</td><td id="q-BLE-name">蓝湾科技</td><td id="q-BLE-last">—</td><td id="q-BLE-chg">—</td><td id="q-BLE-pct">—</td><td id="q-BLE-vol">—</td></tr>
++          <tr id="q-HSE"><td>HSE</td><td id="q-HSE-name">红杉能源</td><td id="q-HSE-last">—</td><td id="q-HSE-chg">—</td><td id="q-HSE-pct">—</td><td id="q-HSE-vol">—</td></tr>
++          <tr id="q-JGA"><td>JGA</td><td id="q-JGA-name">金谷农业</td><td id="q-JGA-last">—</td><td id="q-JGA-chg">—</td><td id="q-JGA-pct">—</td><td id="q-JGA-vol">—</td></tr>
++          <tr id="q-QLM"><td>QLM</td><td id="q-QLM-name">青林制造</td><td id="q-QLM-last">—</td><td id="q-QLM-chg">—</td><td id="q-QLM-pct">—</td><td id="q-QLM-vol">—</td></tr>
++          <tr id="q-WVN"><td>WVN</td><td id="q-WVN-name">万维网络</td><td id="q-WVN-last">—</td><td id="q-WVN-chg">—</td><td id="q-WVN-pct">—</td><td id="q-WVN-vol">—</td></tr>
++        </tbody>
++      </table>
++    </div>
++  </main>
++
++  <footer>
++    <p>演示数据由固定种子确定性生成（合成行情，非真实市场数据）。可在浏览器控制台调用 <code>window.__scope</code> 接口做自动化验收。</p>
++  </footer>
++
++  <script src="js/data.js"></script>
++  <script src="js/indicators.js"></script>
++  <script src="js/engine.js"></script>
++  <script src="js/chart.js"></script>
++  <script src="js/app.js"></script>
+ </body>
+ </html>
+diff --git a/js/app.js b/js/app.js
+new file mode 100644
+index 0000000..435a7c5
+--- /dev/null
++++ b/js/app.js
+@@ -0,0 +1,366 @@
++/* ============================================================
++ * ms-app.js — DOM 装配 / 交互 / window.__scope 测试接口
++ * （MARKET_SPEC v1 DOM 契约：所有 id 见 task/docs/MARKET_SPEC.md §6）
++ * ============================================================ */
++(function () {
++  'use strict';
++
++  var DEFAULT_SEED = 20260228;
++  var LS_KEY = 'ms_board_layout';
++  var engine = null;
++  var liveTimer = null;
++  var lastLiveTs = 0;
++  var LIVE_INTERVAL_MS = 300;
++
++  function $(id) { return document.getElementById(id); }
++
++  function fmtTime(ms) {
++    var totalMin = Math.floor(ms / 60000);
++    var hh = Math.floor(totalMin / 60) % 24;
++    var mm = totalMin % 60;
++    return (hh < 10 ? '0' + hh : String(hh)) + ':' + (mm < 10 ? '0' + mm : String(mm));
++  }
++
++  function fmtDay(day) { return '第 ' + day + ' 日'; }
++
++  function setText(id, txt) {
++    var el = $(id);
++    if (el) el.textContent = txt;
++  }
++
++  function colorize(el, signed) {
++    if (!el) return;
++    el.classList.remove('up', 'down', 'flat');
++    if (signed > 0) el.classList.add('up');
++    else if (signed < 0) el.classList.add('down');
++    else el.classList.add('flat');
++  }
++
++  function persist() {
++    try {
++      var st = {
++        symbol: engine.symbol, timeframe: engine.timeframe, sub: engine.overlays.sub,
++        ma5: !!engine.overlays.ma5, ma20: !!engine.overlays.ma20, boll: !!engine.overlays.boll
++      };
++      window.localStorage.setItem(LS_KEY, JSON.stringify(st));
++    } catch (e) { /* localStorage 不可用时静默降级 */ }
++  }
++
++  function restore() {
++    try {
++      var raw = window.localStorage.getItem(LS_KEY);
++      if (!raw) return;
++      var st = JSON.parse(raw);
++      if (st && typeof st === 'object') {
++        if (st.symbol) engine.symbol = st.symbol;
++        if (st.timeframe) engine.timeframe = String(st.timeframe);
++        engine.overlays.sub = (st.sub === 'macd' || st.sub === 'off') ? st.sub : 'rsi';
++        engine.overlays.ma5 = st.ma5 !== false;
++        engine.overlays.ma20 = st.ma20 !== false;
++        engine.overlays.boll = !!st.boll;
++        engine._barsFor();
++        engine._defaultViewport();
++      }
++    } catch (e) { /* ignore */ }
++  }
++
++  function uiFromEngine() {
++    var D = window.MSData, I = window.MSInd, CH = window.MSChart;
++    var s = engine.snapshot();
++    var lg = s.legend;
++    setText('lg-symbol', s.symbol + ' · ' + (D.SYMBOLS.find(function (x) { return x.code === s.symbol; }) || {}).name);
++    if (lg) {
++      setText('lg-last', CH.fmtPrice(lg.last.c, 2));
++      setText('lg-change', (lg.change >= 0 ? '+' : '') + CH.fmtPrice(lg.change, 2));
++      setText('lg-change-pct', (lg.changePct >= 0 ? '+' : '') + CH.fmtPct(lg.changePct));
++      colorize($('lg-change'), lg.change);
++      colorize($('lg-change-pct'), lg.changePct);
++      /* 十字光标激活时，OHLCV 与指标行跟随光标 bar；否则显示最新 bar 的 legend */
++      var src = s.crosshair ? s.crosshair : lg;
++      var srcBar = s.crosshair ? s.crosshair.bar : lg.last;
++      setText('lg-open', CH.fmtPrice(srcBar.o, 2));
++      setText('lg-high', CH.fmtPrice(srcBar.h, 2));
++      setText('lg-low', CH.fmtPrice(srcBar.l, 2));
++      setText('lg-vol', CH.fmtLarge(srcBar.v));
++      var put = function (id, v, digits) {
++        var el = $(id);
++        if (!el) return;
++        el.textContent = (v === null || v === undefined) ? '—' : CH.fmtPrice(v, digits === undefined ? 3 : digits);
++        el.classList.remove('hidden');
++      };
++      put('lg-sma5', src.sma5, 2);
++      put('lg-sma20', src.sma20, 2);
++      put('lg-ema12', src.ema12, 2);
++      put('lg-ema26', src.ema26, 2);
++      put('lg-rsi14', src.rsi14, 2);
++      put('lg-macd', src.macd, 3);
++      put('lg-macd-signal', src.macdSignal, 3);
++      put('lg-macd-hist', src.macdHist, 3);
++      put('lg-boll-mid', src.bollMid, 2);
++      put('lg-boll-up', src.bollUp, 2);
++      put('lg-boll-down', src.bollDown, 2);
++      put('lg-vwap', src.vwap, 2);
++    }
++    if (s.crosshair) {
++      setText('lg-xhair', '第 ' + s.crosshair.index + ' 根 @ ' + fmtTime(s.crosshair.bar.t) + '（十字光标）');
++      $('lg-xhair').classList.remove('hidden');
++    } else {
++      setText('lg-xhair', '');
++      $('lg-xhair').classList.add('hidden');
++    }
++    var ds = s.dayStats;
++    if (ds) {
++      setText('st-day', fmtDay(ds.day));
++      setText('st-open', CH.fmtPrice(ds.open, 2));
++      setText('st-high', CH.fmtPrice(ds.high, 2));
++      setText('st-low', CH.fmtPrice(ds.low, 2));
++      setText('st-prevclose', CH.fmtPrice(ds.prevClose, 2));
++      setText('st-vol', CH.fmtLarge(ds.vol));
++      setText('st-chg', (ds.change >= 0 ? '+' : '') + CH.fmtPrice(ds.change, 2));
++      setText('st-pct', (ds.changePct >= 0 ? '+' : '') + CH.fmtPct(ds.changePct));
++      colorize($('st-chg'), ds.change);
++      colorize($('st-pct'), ds.changePct);
++    }
++    renderQuotes();
++    /* 指标行按 overlay 显隐 */
++    var rows = {
++      'r-sma5': engine.overlays.ma5, 'r-sma20': engine.overlays.ma20,
++      'r-boll-mid': engine.overlays.boll, 'r-boll-up': engine.overlays.boll, 'r-boll-down': engine.overlays.boll,
++      'r-rsi14': engine.overlays.sub === 'rsi',
++      'r-macd': engine.overlays.sub === 'macd', 'r-macd-signal': engine.overlays.sub === 'macd', 'r-macd-hist': engine.overlays.sub === 'macd'
++    };
++    for (var rid in rows) {
++      var el = $(rid);
++      if (!el) continue;
++      if (rows[rid]) el.classList.remove('hidden'); else el.classList.add('hidden');
++    }
++    selectSync();
++  }
++
++  function renderQuotes() {
++    var D = window.MSData, CH = window.MSChart;
++    var quotes = [];
++    for (var q = 0; q < D.SYMBOLS.length; q++) {
++      var sym = D.SYMBOLS[q];
++      var streams = window.MSEngine.getStreams(engine.seed);
++      var st = streams[sym.code];
++      var tot = engine.revealed;
++      var bars = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, tot * D.TICKS_PER_BAR);
++      var last = bars[bars.length - 1];
++      var prev = bars.length >= 2 ? bars[bars.length - 2] : null;
++      var c = last.c;
++      var pc = prev ? prev.c : last.o;
++      var chg = c - pc;
++      var pct = (pc !== 0) ? (chg / pc) * 100.0 : 0.0;
++      quotes.push({ code: sym.code, name: sym.name, last: c, chg: chg, pct: pct, vol: last.v, idx: q });
++    }
++    if (window.__quoteSort) {
++      var sc = window.__quoteSort;
++      var dir = sc.dir;
++      quotes.sort(function (a, b) {
++        var va = a[sc.key], vb = b[sc.key];
++        if (sc.key === 'code' || sc.key === 'name') {
++          return dir * (va < vb ? -1 : va > vb ? 1 : 0);
++        }
++        return dir * (va - vb);
++      });
++    }
++    for (var i = 0; i < quotes.length; i++) {
++      var q2 = quotes[i];
++      /* 与快照 legend 同口径：先 r3 舍入再格式化（零容差） */
++      var qc = D.r3(q2.last), qchg = D.r3(q2.chg), qpct = D.r3(q2.pct), qvol = D.r3(q2.vol);
++      setText('q-' + q2.code + '-name', q2.name);
++      setText('q-' + q2.code + '-last', CH.fmtPrice(qc, 2));
++      var chgEl = $('q-' + q2.code + '-chg');
++      setText('q-' + q2.code + '-chg', (qchg >= 0 ? '+' : '') + CH.fmtPrice(qchg, 2));
++      setText('q-' + q2.code + '-pct', (qpct >= 0 ? '+' : '') + CH.fmtPct(qpct));
++      setText('q-' + q2.code + '-vol', CH.fmtLarge(qvol));
++      colorize(chgEl, qchg);
++      colorize($('q-' + q2.code + '-pct'), qpct);
++    }
++  }
++
++  function selectSync() {
++    var ss = $('symbol-select'), ts = $('tf-select'), sub = $('sub-select');
++    if (ss) ss.value = engine.symbol;
++    if (ts) ts.value = engine.timeframe;
++    if (sub) sub.value = engine.overlays.sub;
++    if ($('chk-ma5')) $('chk-ma5').checked = !!engine.overlays.ma5;
++    if ($('chk-ma20')) $('chk-ma20').checked = !!engine.overlays.ma20;
++    if ($('chk-boll')) $('chk-boll').checked = !!engine.overlays.boll;
++    var live = $('btn-live');
++    if (live) {
++      if (liveTimer) {
++        live.textContent = '暂停实时';
++        live.classList.add('active');
++      } else {
++        live.textContent = '开始实时';
++        live.classList.remove('active');
++      }
++      if (engine.revealed >= window.MSData.TOTAL_BARS && !liveTimer) live.disabled = true;
++      else live.disabled = false;
++    }
++  }
++
++  function sync() {
++    window.MSChart.render(engine);
++    uiFromEngine();
++  }
++
++  function crosshairFromEvent(ev) {
++    var cv = $('cv-main');
++    if (!cv) return;
++    var rect = cv.getBoundingClientRect();
++    if (rect.width <= 0) return;
++    var px = (ev.clientX - rect.left) * (1200 / rect.width);
++    var layout = window.MSEngine.LAYOUT.main.plot;
++    var vp = engine.viewport;
++    var count = vp.last - vp.first + 1;
++    var slot = layout.width / count;
++    var rel = px - layout.left;
++    var k = vp.first + Math.floor(rel / slot);
++    if (k < vp.first) k = vp.first;
++    if (k > vp.last) k = vp.last;
++    engine.setCrosshair(k);
++    sync();
++  }
++
++  function bindEvents() {
++    var ss = $('symbol-select');
++    if (ss) ss.addEventListener('change', function () {
++      engine.loadSymbol(ss.value); persist(); sync();
++    });
++    var ts = $('tf-select');
++    if (ts) ts.addEventListener('change', function () {
++      engine.setTimeframe(ts.value); persist(); sync();
++    });
++    var sub = $('sub-select');
++    if (sub) sub.addEventListener('change', function () {
++      engine.setOverlays({ sub: sub.value }); persist(); sync();
++    });
++    var bindChk = function (id, key) {
++      var el = $(id);
++      if (el) el.addEventListener('change', function () {
++        var o = {}; o[key] = el.checked;
++        engine.setOverlays(o); persist(); sync();
++      });
++    };
++    bindChk('chk-ma5', 'ma5');
++    bindChk('chk-ma20', 'ma20');
++    bindChk('chk-boll', 'boll');
++    var zi = $('btn-zoomin');
++    if (zi) zi.addEventListener('click', function () { engine.zoomIn(); persist(); sync(); });
++    var zo = $('btn-zoomout');
++    if (zo) zo.addEventListener('click', function () { engine.zoomOut(); persist(); sync(); });
++    var bl = $('btn-left');
++    if (bl) bl.addEventListener('click', function () { engine.panBar(-10); sync(); });
++    var br = $('btn-right');
++    if (br) br.addEventListener('click', function () { engine.panBar(10); sync(); });
++    var live = $('btn-live');
++    if (live) live.addEventListener('click', function () { toggleLive(); });
++    var cv = $('cv-main');
++    if (cv) {
++      cv.addEventListener('mousemove', crosshairFromEvent);
++      cv.addEventListener('mouseleave', function () { engine.setCrosshair(-1); sync(); });
++      cv.addEventListener('mousedown', function (ev) {
++        var startX = ev.clientX;
++        var startF = engine.viewport.first;
++        function onMove(e2) {
++          var rect = cv.getBoundingClientRect();
++          var dxPx = e2.clientX - startX;
++          var dxBars = Math.round(-dxPx / Math.max(1, (rect.width / (engine.viewport.last - engine.viewport.first + 1))));
++          engine.setViewport(startF + dxBars, engine.viewport.last + dxBars);
++          window.MSChart.render(engine);
++          uiFromEngine();
++        }
++        function onUp() {
++          window.removeEventListener('mousemove', onMove);
++          window.removeEventListener('mouseup', onUp);
++          sync();
++        }
++        window.addEventListener('mousemove', onMove);
++        window.addEventListener('mouseup', onUp);
++      });
++    }
++    /* 报价表列头排序 */
++    var thead = document.querySelector('#quote-list thead tr');
++    if (thead) {
++      var cells = thead.querySelectorAll('th[data-sort]');
++      for (var i = 0; i < cells.length; i++) {
++        cells[i].addEventListener('click', function (ev) {
++          var key = ev.currentTarget.getAttribute('data-sort');
++          if (window.__quoteSort && window.__quoteSort.key === key) {
++            window.__quoteSort.dir = -window.__quoteSort.dir;
++          } else {
++            window.__quoteSort = { key: key, dir: 1 };
++          }
++          renderQuotes();
++        });
++      }
++    }
++  }
++
++  function toggleLive() {
++    if (liveTimer) {
++      window.clearInterval(liveTimer);
++      liveTimer = null;
++      selectSync();
++      return;
++    }
++    if (engine.revealed >= window.MSData.TOTAL_BARS) engine.reset(DEFAULT_SEED);
++    var D = window.MSData;
++    liveTimer = window.setInterval(function () {
++      if (engine.revealed >= D.TOTAL_BARS) {
++        window.clearInterval(liveTimer);
++        liveTimer = null;
++        selectSync();
++        sync();
++        return;
++      }
++      engine.advance(1);
++      window.MSChart.render(engine);
++      uiFromEngine();
++    }, LIVE_INTERVAL_MS);
++    selectSync();
++  }
++
++  /* ---------------- window.__scope（测试/自动化验收接口） ---------------- */
++  function makeScope() {
++    function wrap(fn) {
++      return function () {
++        var r = fn.apply(null, arguments);
++        sync();
++        return r;
++      };
++    }
++    return {
++      reset: wrap(function (seed, opts) { return engine.reset(seed, opts); }),
++      loadSymbol: wrap(function (code) { return engine.loadSymbol(code); }),
++      setTimeframe: wrap(function (tf) { return engine.setTimeframe(tf); }),
++      advance: wrap(function (n) { return engine.advance(n); }),
++      snapshot: function () { return engine.snapshot(); },
++      setViewport: wrap(function (f, l) { return engine.setViewport(f, l); }),
++      panBar: wrap(function (d) { return engine.panBar(d); }),
++      zoomIn: wrap(function () { return engine.zoomIn(); }),
++      zoomOut: wrap(function () { return engine.zoomOut(); }),
++      setCrosshair: wrap(function (idx) { return engine.setCrosshair(idx); }),
++      setOverlays: wrap(function (o) { return engine.setOverlays(o); }),
++      get engine() { return engine; }
++    };
++  }
++
++  function boot() {
++    engine = new window.MSEngine.Engine();
++    engine.reset(DEFAULT_SEED);
++    restore();
++    bindEvents();
++    window.__scope = makeScope();
++    sync();
++  }
++
++  if (document.readyState === 'loading') {
++    document.addEventListener('DOMContentLoaded', boot);
++  } else {
++    boot();
++  }
++})();
+diff --git a/js/chart.js b/js/chart.js
+new file mode 100644
+index 0000000..e2395f6
+--- /dev/null
++++ b/js/chart.js
+@@ -0,0 +1,339 @@
++/* ============================================================
++ * ms-chart.js — Canvas 渲染器（MARKET_SPEC v1 布局与配色契约）
++ *
++ * 三个画布各以固定逻辑分辨率绘制（main 1200×640 / vol 1200×140 / sub 1200×180），
++ * CSS 只做缩放。颜色常量为规格的一部分：
++ *   bg #0B1220 · grid #1E293B · 轴文字 #64748B
++ *   涨 #E53935 · 跌 #2EA043 · 量涨 #C15448 · 量跌 #4E9A63
++ *   MA5 #F59E0B · MA20 #38BDF8 · 布林中轨 #A78BFA · 布林带 #64748B
++ *   最新价虚线 #F8FAFC · RSI #F472B6 · MACD #F472B6 / 信号 #38BDF8
++ * ============================================================ */
++(function (root) {
++  'use strict';
++
++  var COL = {
++    bg: '#0B1220', grid: '#1E293B', axis: '#64748B',
++    up: '#E53935', down: '#2EA043', volUp: '#C15448', volDown: '#4E9A63',
++    ma5: '#F59E0B', ma20: '#38BDF8', bollMid: '#A78BFA', bollBand: '#64748B',
++    lastLine: '#F8FAFC', rsi: '#F472B6', macd: '#F472B6', signal: '#38BDF8', histUp: '#C15448', histDown: '#4E9A63',
++    cross: '#94A3B8'
++  };
++
++  var FONT = '11px "Segoe UI", "Microsoft YaHei", sans-serif';
++
++  function priceToY(p, ymin, ymax, plot) {
++    return plot.top + ((ymax - p) / (ymax - ymin)) * plot.height;
++  }
++
++  function xOf(k, first, count, plot) {
++    var slot = plot.width / count;
++    return plot.left + (k - first + 0.5) * slot;
++  }
++
++  function fmtPrice(v, digits) {
++    if (digits === undefined) digits = 2;
++    var scale = digits === 2 ? 100 : digits === 3 ? 1000 : Math.pow(10, digits);
++    var neg = v < 0;
++    var a = neg ? -v : v;
++    var scaled = Math.floor(a * scale + 0.5);
++    var ip = Math.floor(scaled / scale);
++    var fp = scaled % scale;
++    var fs = String(fp);
++    while (fs.length < digits) fs = '0' + fs;
++    return (neg ? '-' : '') + ip + '.' + fs;
++  }
++
++  function fmtLarge(v) {
++    var n = Math.floor(v + 0.5);
++    var neg = n < 0;
++    var s = String(neg ? -n : n);
++    var out = '';
++    var cnt = 0;
++    for (var i = s.length - 1; i >= 0; i--) {
++      out = s[i] + out;
++      cnt++;
++      if (cnt % 3 === 0 && i > 0) out = ',' + out;
++    }
++    return (neg ? '-' : '') + out;
++  }
++
++  function fmtPct(v) { return fmtPrice(v, 2) + '%'; }
++
++  function line(ctx, x0, y0, x1, y1, color, width, dash) {
++    ctx.save();
++    ctx.strokeStyle = color;
++    ctx.lineWidth = width || 1;
++    if (dash) ctx.setLineDash(dash);
++    ctx.beginPath();
++    ctx.moveTo(x0, y0);
++    ctx.lineTo(x1, y1);
++    ctx.stroke();
++    ctx.restore();
++  }
++
++  function gridAndAxis(ctx, plot, ymin, ymax, yLabeler) {
++    ctx.save();
++    ctx.font = FONT;
++    ctx.textAlign = 'right';
++    ctx.textBaseline = 'middle';
++    var n = 4;
++    for (var g = 0; g <= n; g++) {
++      var p = ymin + (ymax - ymin) * (1 - g / n);
++      var y = plot.top + (g / n) * plot.height;
++      line(ctx, plot.left, y, plot.left + plot.width, y, COL.grid, 1);
++      ctx.fillStyle = COL.axis;
++      ctx.fillText(yLabeler(p), plot.left - 6, y);
++    }
++    ctx.restore();
++  }
++
++  function drawCandles(ctx, eng, plot, ymin, ymax) {
++    var bars = eng.bars, vp = eng.viewport;
++    var count = vp.last - vp.first + 1;
++    var slot = plot.width / count;
++    for (var k = vp.first; k <= vp.last; k++) {
++      var b = bars[k];
++      var x = plot.left + (k - vp.first + 0.5) * slot;
++      var up = b.c >= b.o;
++      var color = up ? COL.up : COL.down;
++      ctx.fillStyle = color;
++      ctx.fillRect(x - 0.5, priceToY(Math.max(b.o, b.c), ymin, ymax, plot),
++        Math.max(1, slot * 0.62), Math.max(1, Math.abs(priceToY(b.o, ymin, ymax, plot) - priceToY(b.c, ymin, ymax, plot))));
++      ctx.fillRect(x - 0.5, priceToY(b.h, ymin, ymax, plot), 1, Math.max(1, priceToY(b.l, ymin, ymax, plot) - priceToY(b.h, ymin, ymax, plot)));
++    }
++  }
++
++  function drawLines(ctx, eng, plot, ymin, ymax) {
++    var bars = eng.bars, vp = eng.viewport, ov = eng.overlays;
++    if (!ov.ma5 && !ov.ma20 && !ov.boll) return;
++    var count = vp.last - vp.first + 1;
++    function path(key, n, color, width) {
++      if (!ov[key]) return;
++      var I = root.MSInd;
++      ctx.save();
++      ctx.strokeStyle = color;
++      ctx.lineWidth = width || 1.5;
++      ctx.beginPath();
++      var started = false;
++      for (var k = vp.first; k <= vp.last; k++) {
++        var v = I.sma(bars, n, k);
++        if (v === null || v === undefined) continue;
++        var x = xOf(k, vp.first, count, plot);
++        var y = priceToY(v, ymin, ymax, plot);
++        if (!started) { ctx.moveTo(x, y); started = true; }
++        else ctx.lineTo(x, y);
++      }
++      ctx.stroke();
++      ctx.restore();
++    }
++    path('ma5', 5, COL.ma5, 1.5);
++    path('ma20', 20, COL.ma20, 1.5);
++    if (ov.boll) {
++      var I = root.MSInd;
++      for (var kk = 0; kk < 3; kk++) {
++        ctx.save();
++        ctx.strokeStyle = kk === 1 ? COL.bollMid : COL.bollBand;
++        ctx.lineWidth = kk === 1 ? 1.5 : 1;
++        if (kk !== 1) ctx.setLineDash([4, 4]);
++        ctx.beginPath();
++        var started2 = false;
++        for (var j = vp.first; j <= vp.last; j++) {
++          var bb = I.bollAt(bars, 20, 2.0, j);
++          if (!bb) continue;
++          var x2 = xOf(j, vp.first, count, plot);
++          var y2 = priceToY(bb[kk], ymin, ymax, plot);
++          if (!started2) { ctx.moveTo(x2, y2); started2 = true; }
++          else ctx.lineTo(x2, y2);
++        }
++        ctx.stroke();
++        ctx.restore();
++      }
++    }
++  }
++
++  function drawCrosshair(ctx, eng, plot, ymin, ymax) {
++    if (eng.crosshair === null || eng.crosshair === undefined) return;
++    var vp = eng.viewport;
++    var count = vp.last - vp.first + 1;
++    var x = xOf(eng.crosshair, vp.first, count, plot);
++    line(ctx, x, plot.top, x, plot.top + plot.height, COL.cross, 1, [3, 3]);
++  }
++
++  function render(engine) {
++    var layout = root.MSEngine.LAYOUT;
++    var m = document.getElementById('cv-main');
++    var v = document.getElementById('cv-vol');
++    var s = document.getElementById('cv-sub');
++    if (!m || !v || !s) return;
++    var mctx = m.getContext('2d');
++    var vctx = v.getContext('2d');
++    var sctx = s.getContext('2d');
++    var plot = layout.main.plot, vplot = layout.vol.plot, splot = layout.sub.plot;
++
++    var ymin = engine._yminmax().ymin;
++    var ymax = engine._yminmax().ymax;
++    var vp = engine.viewport;
++    var bars = engine.bars;
++    var count = vp.last - vp.first + 1;
++
++    /* ---- main ---- */
++    mctx.fillStyle = COL.bg;
++    mctx.fillRect(0, 0, layout.main.w, layout.main.h);
++    mctx.fillStyle = '#0F172A';
++    mctx.fillRect(plot.left, plot.top, plot.width, plot.height);
++    gridAndAxis(mctx, plot, ymin, ymax, function (p) { return fmtPrice(p, 2); });
++    drawLines(mctx, engine, plot, ymin, ymax);
++    drawCandles(mctx, engine, plot, ymin, ymax);
++    var lastBar = bars[vp.last];
++    var lastY = priceToY(lastBar.c, ymin, ymax, plot);
++    line(mctx, plot.left, lastY, plot.left + plot.width, lastY, COL.lastLine, 1, [2, 3]);
++    /* 最新价标签（右侧小牌子） */
++    mctx.save();
++    mctx.fillStyle = COL.lastLine;
++    mctx.font = '12px "Segoe UI", "Microsoft YaHei", sans-serif';
++    mctx.textAlign = 'left';
++    mctx.textBaseline = 'bottom';
++    var tag = fmtPrice(lastBar.c, 2);
++    var tw = mctx.measureText(tag).width;
++    mctx.fillRect(plot.left + plot.width - tw - 8, lastY - 16, tw + 8, 16);
++    mctx.fillStyle = COL.bg;
++    mctx.fillText(tag, plot.left + plot.width - tw - 4, lastY - 2);
++    mctx.restore();
++    drawCrosshair(mctx, engine, plot, ymin, ymax);
++    /* x 轴时间标签 */
++    mctx.save();
++    mctx.font = FONT;
++    mctx.textAlign = 'center';
++    mctx.textBaseline = 'middle';
++    mctx.fillStyle = COL.axis;
++    var I2 = root.MSData;
++    function timeStr(ms) {
++      var totalMin = Math.floor(ms / 60000);
++      var hh = Math.floor(totalMin / 60) % 24;
++      var mm = totalMin % 60;
++      return (hh < 10 ? '0' + hh : String(hh)) + ':' + (mm < 10 ? '0' + mm : String(mm));
++    }
++    var ticks = Math.max(2, Math.min(8, Math.floor(count / 20)));
++    for (var tk = 0; tk <= ticks; tk++) {
++      var bi = vp.first + Math.round(((vp.last - vp.first) * tk) / ticks);
++      if (bi > vp.last) bi = vp.last;
++      var xl = xOf(bi, vp.first, count, plot);
++      var ms = I2.openMs(bars[bi].i);
++      mctx.fillText(timeStr(ms + 60000), xl, plot.top + plot.height + 14);
++      line(mctx, xl, plot.top + plot.height, xl, plot.top + plot.height + 4, COL.axis, 1);
++    }
++    mctx.restore();
++
++    /* ---- volume ---- */
++    vctx.fillStyle = COL.bg;
++    vctx.fillRect(0, 0, layout.vol.w, layout.vol.h);
++    vctx.fillStyle = '#0F172A';
++    vctx.fillRect(vplot.left, vplot.top, vplot.width, vplot.height);
++    var vmax = 0;
++    for (var i2 = vp.first; i2 <= vp.last; i2++) if (bars[i2].v > vmax) vmax = bars[i2].v;
++    var slot = vplot.width / count;
++    for (var j2 = vp.first; j2 <= vp.last; j2++) {
++      var b2 = bars[j2];
++      var hh = vmax > 0 ? (b2.v / vmax) * vplot.height : 0;
++      var x2 = vplot.left + (j2 - vp.first + 0.5) * slot;
++      vctx.fillStyle = b2.c >= b2.o ? COL.volUp : COL.volDown;
++      vctx.fillRect(x2 - slot * 0.31, vplot.top + vplot.height - hh, Math.max(1, slot * 0.62), Math.max(1, hh));
++    }
++    vctx.fillStyle = COL.axis;
++    vctx.font = FONT;
++    vctx.textAlign = 'right';
++    vctx.textBaseline = 'middle';
++    vctx.fillText(fmtLarge(vmax), vplot.left - 6, vplot.top + 6);
++
++    /* ---- sub panel ---- */
++    sctx.fillStyle = COL.bg;
++    sctx.fillRect(0, 0, layout.sub.w, layout.sub.h);
++    sctx.fillStyle = '#0F172A';
++    sctx.fillRect(splot.left, splot.top, splot.width, splot.height);
++    var ov2 = engine.overlays;
++    if (ov2.sub === 'rsi') {
++      var I = root.MSInd;
++      var rang = [0, 25, 50, 75, 100];
++      var gi = 0;
++      var by2 = function (k) {
++        if (ov2.sub === 'rsi') {
++          var rv = I.rsiAt(bars, 14, k);
++          return rv === null || rv === undefined ? null : splot.top + ((100 - rv) / 100) * splot.height;
++        }
++        return null;
++      };
++      for (gi = 0; gi < rang.length; gi++) {
++        var yy = splot.top + ((100 - rang[gi]) / 100) * splot.height;
++        line(sctx, splot.left, yy, splot.left + splot.width, yy, COL.grid, 1);
++        sctx.fillStyle = COL.axis;
++        sctx.font = FONT;
++        sctx.textAlign = 'right';
++        sctx.textBaseline = 'middle';
++        sctx.fillText(String(rang[gi]), splot.left - 6, yy);
++      }
++      sctx.strokeStyle = COL.rsi;
++      sctx.lineWidth = 1.5;
++      sctx.beginPath();
++      var st = false;
++      for (var q = vp.first; q <= vp.last; q++) {
++        var yv = by2(q);
++        if (yv === null) continue;
++        var xv = xOf(q, vp.first, count, splot);
++        if (!st) { sctx.moveTo(xv, yv); st = true; }
++        else sctx.lineTo(xv, yv);
++      }
++      sctx.stroke();
++    } else if (ov2.sub === 'macd') {
++      var I3 = root.MSInd;
++      var m3 = I3.macdSeries(bars);
++      var line3 = m3[0], sig3 = m3[1], hist3 = m3[2];
++      var lo = Infinity, hi = -Infinity;
++      for (var a = vp.first; a <= vp.last; a++) {
++        var lv = line3[a], sv = sig3[a], hv3 = hist3[a];
++        if (lv !== null && lv !== undefined) { if (lv < lo) lo = lv; if (lv > hi) hi = lv; }
++        if (sv !== null && sv !== undefined) { if (sv < lo) lo = sv; if (sv > hi) hi = sv; }
++        if (hv3 !== null && hv3 !== undefined) { if (hv3 < lo) lo = hv3; if (hv3 > hi) hi = hv3; }
++      }
++      if (!isFinite(lo)) { lo = -1; hi = 1; }
++      if (hi - lo < 1e-9) { lo = lo - 0.5; hi = hi + 0.5; }
++      var zeroY = splot.top + ((hi) / (hi - lo)) * splot.height;
++      line(sctx, splot.left, zeroY, splot.left + splot.width, zeroY, COL.grid, 1);
++      var yy2 = function (val) { return splot.top + ((hi - val) / (hi - lo)) * splot.height; };
++      for (var z = vp.first; z <= vp.last; z++) {
++        var hv = hist3[z];
++        if (hv === null || hv === undefined) continue;
++        var xz = xOf(z, vp.first, count, splot);
++        sctx.fillStyle = hv >= 0 ? COL.histUp : COL.histDown;
++        var yz1 = zeroY, yz2 = yy2(hv);
++        sctx.fillRect(xz - 2, Math.min(yz1, yz2), 4, Math.max(1, Math.abs(yz2 - yz1)));
++      }
++      var drawSeries = function (arr, color) {
++        sctx.strokeStyle = color;
++        sctx.lineWidth = 1.5;
++        sctx.beginPath();
++        var begun = false;
++        for (var w = vp.first; w <= vp.last; w++) {
++          var val = arr[w];
++          if (val === null || val === undefined) continue;
++          var xw = xOf(w, vp.first, count, splot);
++          var yw = yy2(val);
++          if (!begun) { sctx.moveTo(xw, yw); begun = true; }
++          else sctx.lineTo(xw, yw);
++        }
++        sctx.stroke();
++      };
++      drawSeries(line3, COL.macd);
++      drawSeries(sig3, COL.signal);
++    } else {
++      sctx.fillStyle = COL.axis;
++      sctx.font = '13px "Segoe UI", "Microsoft YaHei", sans-serif';
++      sctx.textAlign = 'center';
++      sctx.textBaseline = 'middle';
++      sctx.fillText('副图关闭（工具栏选择 RSI / MACD）', splot.left + splot.width / 2, splot.top + splot.height / 2);
++    }
++  }
++
++  var api = { COL: COL, render: render, fmtPrice: fmtPrice, fmtLarge: fmtLarge, fmtPct: fmtPct, priceToY: priceToY, xOf: xOf };
++  if (typeof module !== 'undefined' && module.exports) module.exports = api;
++  else root.MSChart = api;
++})(typeof self !== 'undefined' ? self : this);
+diff --git a/js/data.js b/js/data.js
+new file mode 100644
+index 0000000..2b41648
+--- /dev/null
++++ b/js/data.js
+@@ -0,0 +1,219 @@
++/* ============================================================
++ * ms-data.js — deterministic synthetic market tick engine
++ * （「行情走势数据看板」基准题 · MARKET_SPEC v1）
++ *
++ * 契约：本文件是数据生成的唯一权威（与 verifier/oracle.py 独立实现
++ * 逐位一致）。数据路径只允许 + - * / floor 与 √ ，禁止随机数函数/
++ * 系统时间/三角/对数/指数，保证 JS 与 Python (IEEE-754 double) 零容差一致。
++ * ============================================================ */
++(function (root) {
++  'use strict';
++
++  var SEED_BASE = 0x5EED2028; /* 固定种子基准（题号 #02028 的纪念值） */
++
++  var TICKS_PER_BAR = 60;   /* 每根 1 分钟 bar 60 个 tick（每秒 1 个） */
++  var MIN_PER_DAY = 240;    /* 上午 120 分钟 + 下午 120 分钟 */
++  var MORNING = 120;        /* 09:30–11:30：p ∈ [0,120) */
++  var WARMUP_BARS = 120;    /* 隐藏预热：第 0 个交易日（完整上下午），可见行情从第 1 个交易日 09:30 开始 */
++  var DAYS = 10;            /* 可见行情 10 个交易日 */
++  var BASE_MS = 1776695400000; /* 第 1 根预热 bar（epoch 分钟 0）的开盘时刻（合成日历） */
++
++  /* 60 档分钟下标 p → 相对 09:30 的分钟偏移（午休 90 分钟跳空：13:00 = +210） */
++  function minuteOffset(p) { return (p < MORNING ? p : p + 90); }
++
++  /* 六只合成行情标的。XHG 为加权指数：成分股收盘路径不存在于本表，指数由成分逐 tick 合成。 */
++  var SYMBOLS = [
++    { code: 'XHG', name: '星港综合指数', kind: 'index', startPrice: 1000.00 },
++    { code: 'BLE', name: '蓝湾科技',   kind: 'stock', startPrice: 88.40,  weight: 9, mu: 0.0000035,  sigma: 0.00060, baseVol: 1200, volSpan: 900 },
++    { code: 'HSE', name: '红杉能源',   kind: 'stock', startPrice: 54.20,  weight: 7, mu: -0.0000012, sigma: 0.00045, baseVol: 1800, volSpan: 1400 },
++    { code: 'JGA', name: '金谷农业',   kind: 'stock', startPrice: 21.75,  weight: 5, mu: 0.0000010,  sigma: 0.00038, baseVol: 900,  volSpan: 700 },
++    { code: 'QLM', name: '青林制造',   kind: 'stock', startPrice: 132.60, weight: 4, mu: 0.0000006,  sigma: 0.00052, baseVol: 600,  volSpan: 500 },
++    { code: 'WVN', name: '万维网络',   kind: 'stock', startPrice: 47.90,  weight: 6, mu: 0.0000022,  sigma: 0.00070, baseVol: 1500, volSpan: 1200 }
++  ];
++
++  /* 指数除数：使成分股基期加权均值 = 1000.00。与 oracle.py 公式逐位一致。 */
++  var W = SYMBOLS.filter(function (s) { return s.kind === 'stock'; });
++  var DIVISOR = (W[0].weight * W[0].startPrice + W[1].weight * W[1].startPrice + W[2].weight * W[2].startPrice +
++                 W[3].weight * W[3].startPrice + W[4].weight * W[4].startPrice) / 1000.0;
++
++  var TOTAL_BARS = WARMUP_BARS + DAYS * MIN_PER_DAY;
++
++  /* ---------------- PRNG：mulberry32（0x6D2B79F5 版本，31 位整数状态） ---------------- */
++  function mulberry32(seed) {
++    var a = (seed | 0) >>> 0;
++    return function () {
++      a = (a + 0x6D2B79F5) | 0;
++      var t = Math.imul(a ^ (a >>> 15), 1 | a);
++      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
++      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++    };
++  }
++
++  /* 种子表：XHG=基准, BLE..WVN=基准+1..+5 */
++  function seedFor(code) {
++    for (var i = 0; i < SYMBOLS.length; i++) {
++      if (SYMBOLS[i].code === code) return (SEED_BASE + i) >>> 0;
++    }
++    throw new Error('unknown symbol ' + code);
++  }
++
++  /* 合成标准正态近似：4 个均匀之和缩放（仅 + - *，无超越函数，跨语言逐位一致） */
++  var Z_K = 1.7320508075688772; /* √3 常数 */
++  function zScore(u) {
++    return (u[0] + u[1] + u[2] + u[3] - 2.0) * Z_K;
++  }
++
++  /* 单 tick 价格推进：p' = max(0.5, p * (1 + mu + sigma*z)) */
++  function stepPrice(p, mu, sigma, u) {
++    var z = zScore(u);
++    var q = p * (1.0 + mu + sigma * z);
++    return q < 0.5 ? 0.5 : q;
++  }
++
++  /* 生成一条标的的完整 tick 流（含预热），返回 {prices: Float64Array, vols: Float64Array} */
++  function genStream(code) {
++    var sym = null, si = -1;
++    for (var i = 0; i < SYMBOLS.length; i++) {
++      if (SYMBOLS[i].code === code) { sym = SYMBOLS[i]; si = i; break; }
++    }
++    if (!sym) throw new Error('unknown symbol ' + code);
++    if (sym.kind === 'index') throw new Error('index has no own stream: use genIndex');
++    var rnd = mulberry32(seedFor(code));
++    var n = TOTAL_BARS * TICKS_PER_BAR;
++    var prices = new Float64Array(n);
++    var vols = new Float64Array(n);
++    var p = sym.startPrice;
++    for (var t = 0; t < n; t++) {
++      p = stepPrice(p, sym.mu, sym.sigma, [rnd(), rnd(), rnd(), rnd()]);
++      prices[t] = p;
++      vols[t] = sym.baseVol + (rnd() * sym.volSpan | 0);
++    }
++    return { prices: prices, vols: vols };
++  }
++
++  /* 指数 stream：逐 tick = (Σ w_i · p_i) / DIVISOR；量 = 成分量之和 */
++  function genIndex(streams) {
++    var n = TOTAL_BARS * TICKS_PER_BAR;
++    var prices = new Float64Array(n);
++    var vols = new Float64Array(n);
++    for (var t = 0; t < n; t++) {
++      var acc = 0.0, vsum = 0.0;
++      for (var k = 0; k < W.length; k++) {
++        acc = acc + W[k].weight * streams[W[k].code].prices[t];
++        vsum = vsum + streams[W[k].code].vols[t];
++      }
++      prices[t] = acc / DIVISOR;
++      vols[t] = vsum;
++    }
++    return { prices: prices, vols: vols };
++  }
++
++  /* ---------------- bar 时间轴 ---------------- */
++  function dayOf(i) { return (i / MIN_PER_DAY) | 0; }
++  function minuteOf(i) { return i % MIN_PER_DAY; }
++
++  /* 第 i 根 1 分钟 bar 的开盘时刻（ms，合成日历） */
++  function openMs(i) {
++    return BASE_MS + (dayOf(i) * 86400000) + (minuteOffset(minuteOf(i)) * 60000);
++  }
++
++  /* 第 i 根 bar 是否为新交易时段的第一根（上午 09:30 或下午 13:00） */
++  function isSessionOpen(i) {
++    var p = minuteOf(i);
++    return p === 0 || p === MORNING;
++  }
++
++  /* ---------------- 1 分钟聚合 ---------------- */
++  function makeBar(i, prices, vols, t0) {
++    var o = prices[t0], h = prices[t0], l = prices[t0], c = prices[t0], v = vols[t0];
++    for (var j = 1; j < TICKS_PER_BAR; j++) {
++      var p = prices[t0 + j];
++      if (p > h) h = p;
++      if (p < l) l = p;
++      c = p;
++      v = v + vols[t0 + j];
++    }
++    return { i: i, t: openMs(i), o: o, h: h, l: l, c: c, v: v, so: isSessionOpen(i) };
++  }
++
++  /* 前 toTick 个 tick 中，第 i 根 bar 已收到的 tick 数（未完成 bar 的边界） */
++  function ticksSeen(i, toTick) {
++    var start = i * TICKS_PER_BAR;
++    if (toTick <= start) return 0;
++    var got = toTick - start;
++    return got > TICKS_PER_BAR ? TICKS_PER_BAR : got;
++  }
++
++  /* 聚合 1 分钟 bar 流（第 0..nbars-1 根），toTick 截断最后一根未完成 bar */
++  function aggregate1m(prices, vols, nbars, toTick) {
++    var bars = [];
++    for (var i = 0; i < nbars; i++) {
++      var got = ticksSeen(i, toTick);
++      if (got === 0) break;
++      var t0 = i * TICKS_PER_BAR;
++      var o = prices[t0], h = prices[t0], l = prices[t0], c = prices[t0], v = vols[t0];
++      for (var j = 1; j < got; j++) {
++        var p = prices[t0 + j];
++        if (p > h) h = p;
++        if (p < l) l = p;
++        c = p;
++        v = v + vols[t0 + j];
++      }
++      bars.push({ i: i, t: openMs(i), o: o, h: h, l: l, c: c, v: v, so: isSessionOpen(i) });
++    }
++    return bars;
++  }
++
++  /* 时段感知的多周期聚合：从 1 分钟 bars 聚合为 tf 分钟 bars（不跨午休/隔夜） */
++  function aggregate(bars1m, tf) {
++    var bucketsPerDay = (MIN_PER_DAY / tf) | 0;
++    var out = [];
++    var curKey = null, cur = null;
++    for (var k = 0; k < bars1m.length; k++) {
++      var b = bars1m[k];
++      var p = minuteOf(b.i);
++      var inDay = (p < MORNING ? p : p - MORNING);
++      var dayBucket = ((inDay / tf) | 0) + (p < MORNING ? 0 : bucketsPerDay);
++      var key = dayOf(b.i) * (2 * bucketsPerDay) + dayBucket;
++      if (key !== curKey) {
++        if (cur) out.push(cur);
++        cur = { i: b.i, t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, so: b.so };
++        curKey = key;
++      } else {
++        if (b.h > cur.h) cur.h = b.h;
++        if (b.l < cur.l) cur.l = b.l;
++        cur.c = b.c;
++        cur.v = cur.v + b.v;
++      }
++    }
++    if (cur) out.push(cur);
++    return out;
++  }
++
++  /* 3 位小数输出舍入（契约 r3：floor(v*1000+0.5)/1000，与 oracle.py 一致；负数同样适用） */
++  function r3(v) { return Math.floor(v * 1000 + 0.5) / 1000; }
++
++  var api = {
++    SEED_BASE: SEED_BASE,
++    TICKS_PER_BAR: TICKS_PER_BAR,
++    MIN_PER_DAY: MIN_PER_DAY,
++    MORNING: MORNING,
++    WARMUP_BARS: WARMUP_BARS,
++    DAYS: DAYS,
++    BASE_MS: BASE_MS,
++    TOTAL_BARS: TOTAL_BARS,
++    SYMBOLS: SYMBOLS,
++    DIVISOR: DIVISOR,
++    mulberry32: mulberry32,
++    seedFor: seedFor,
++    genStream: genStream,
++    genIndex: genIndex,
++    openMs: openMs,
++    isSessionOpen: isSessionOpen,
++    aggregate1m: aggregate1m,
++    aggregate: aggregate,
++    r3: r3
++  };
++  if (typeof module !== 'undefined' && module.exports) module.exports = api;
++  else root.MSData = api;
++})(typeof self !== 'undefined' ? self : this);
+diff --git a/js/engine.js b/js/engine.js
+new file mode 100644
+index 0000000..cbc58f2
+--- /dev/null
++++ b/js/engine.js
+@@ -0,0 +1,269 @@
++/* ============================================================
++ * ms-engine.js — 行情引擎状态机（MARKET_SPEC v1）
++ *
++ * 与 verifier/oracle.py 的 Engine 语义逐位一致：
++ *   reset(seed, opts) / loadSymbol / setTimeframe / advance /
++ *   setViewport / panBar / zoomIn / zoomOut / setCrosshair /
++ *   setOverlays / snapshot
++ * snapshot 输出 ms-snapshot-v1，全部浮点字段经 r3 舍入。
++ * ============================================================ */
++(function (root) {
++  'use strict';
++
++  var LAYOUT = {
++    main: { w: 1200, h: 640, plot: { left: 64, top: 8, width: 1116, height: 492 } },
++    vol:  { w: 1200, h: 140, plot: { left: 64, top: 10, width: 1116, height: 120 } },
++    sub:  { w: 1200, h: 180, plot: { left: 64, top: 8, width: 1116, height: 152 } }
++  };
++
++  var streamCache = {};
++  function getStreams(seed) {
++    if (streamCache[seed]) return streamCache[seed];
++    var streams = {};
++    var D = root.MSData;
++    for (var i = 0; i < D.SYMBOLS.length; i++) {
++      var s = D.SYMBOLS[i];
++      if (s.kind === 'stock') streams[s.code] = D.genStream(s.code);
++    }
++    streams.XHG = D.genIndex(streams);
++    streamCache[seed] = streams;
++    return streams;
++  }
++
++  function Engine(seed) {
++    this.seed = null;
++    this.symbol = null;
++    this.timeframe = '1';
++    this.revealed = 0;
++    this.follow = true;
++    this.viewport = { first: 0, last: 0 };
++    this.crosshair = null;
++    this.overlays = { ma5: true, ma20: true, boll: false, sub: 'rsi' };
++    this.bars1m = [];
++    this.bars = [];
++    if (seed !== undefined && seed !== null) this.reset(seed);
++  }
++
++  Engine.prototype._barsFor = function () {
++    var D = root.MSData;
++    var streams = getStreams(this.seed);
++    var st = streams[this.symbol];
++    this.bars1m = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, this.revealed * D.TICKS_PER_BAR);
++    this.bars = (this.timeframe === '1') ? this.bars1m : D.aggregate(this.bars1m, parseInt(this.timeframe, 10));
++  };
++
++  Engine.prototype._vlen = function () {
++    return this.viewport.last - this.viewport.first + 1;
++  };
++
++  Engine.prototype._defaultViewport = function () {
++    this.viewport = {
++      first: Math.max(0, this.bars.length - 60),
++      last: this.bars.length - 1
++    };
++  };
++
++  Engine.prototype.reset = function (seed, opts) {
++    opts = opts || {};
++    var D = root.MSData;
++    this.seed = (seed | 0) >>> 0;
++    this.symbol = opts.symbol || 'XHG';
++    this.timeframe = String(opts.timeframe || '1');
++    this.revealed = 300;
++    this.follow = true;
++    this.crosshair = null;
++    this.overlays = {
++      ma5: opts.overlays && opts.overlays.ma5 !== undefined ? !!opts.overlays.ma5 : true,
++      ma20: opts.overlays && opts.overlays.ma20 !== undefined ? !!opts.overlays.ma20 : true,
++      boll: opts.overlays && opts.overlays.boll !== undefined ? !!opts.overlays.boll : false,
++      sub: (opts.overlays && opts.overlays.sub) || 'rsi'
++    };
++    void D;
++    this._barsFor();
++    this._defaultViewport();
++    return this.snapshot();
++  };
++
++  Engine.prototype.loadSymbol = function (code) {
++    this.symbol = code;
++    this._barsFor();
++    this._defaultViewport();
++    return this.snapshot();
++  };
++
++  Engine.prototype.setTimeframe = function (tf) {
++    this.timeframe = String(tf);
++    this._barsFor();
++    this._defaultViewport();
++    return this.snapshot();
++  };
++
++  Engine.prototype.advance = function (n) {
++    var D = root.MSData;
++    this.revealed = Math.min(D.TOTAL_BARS, this.revealed + (n | 0));
++    this._barsFor();
++    if (this.follow) {
++      this.viewport = {
++        first: Math.max(0, this.bars.length - this._vlen()),
++        last: this.bars.length - 1
++      };
++    }
++    return this.snapshot();
++  };
++
++  Engine.prototype.setViewport = function (first, last) {
++    var f = Math.max(0, first | 0);
++    var l = Math.min(this.bars.length - 1, last | 0);
++    if (f > l) f = l;
++    this.viewport = { first: f, last: l };
++    this.follow = false;
++    return this.snapshot();
++  };
++
++  Engine.prototype.panBar = function (delta) {
++    var d = delta | 0;
++    var f = this.viewport.first + d;
++    var l = this.viewport.last + d;
++    if (f < 0) { l = l - f; f = 0; }
++    if (l > this.bars.length - 1) { f = f - (l - (this.bars.length - 1)); l = this.bars.length - 1; }
++    f = Math.max(0, f);
++    l = Math.min(this.bars.length - 1, l);
++    this.viewport = { first: f, last: l };
++    this.follow = false;
++    return this.snapshot();
++  };
++
++  Engine.prototype.zoomIn = function () {
++    var ln = this._vlen();
++    var nl = Math.max(10, Math.floor(ln / 2));
++    if (this.follow) this.viewport = { first: Math.max(0, this.bars.length - nl), last: this.bars.length - 1 };
++    else { var last = this.viewport.last; this.viewport = { first: Math.max(0, last - nl + 1), last: last }; }
++    return this.snapshot();
++  };
++
++  Engine.prototype.zoomOut = function () {
++    var ln = this._vlen();
++    var nl = Math.min(this.bars.length, ln * 2);
++    if (this.follow) this.viewport = { first: Math.max(0, this.bars.length - nl), last: this.bars.length - 1 };
++    else { var last = this.viewport.last; this.viewport = { first: Math.max(0, last - nl + 1), last: last }; }
++    return this.snapshot();
++  };
++
++  Engine.prototype.setCrosshair = function (index) {
++    var idx = index | 0;
++    this.crosshair = (idx < 0 || idx > this.bars.length - 1) ? null : idx;
++    return this.snapshot();
++  };
++
++  Engine.prototype.setOverlays = function (o) {
++    var k;
++    for (k in o) if (o.hasOwnProperty(k)) this.overlays[k] = o[k];
++    return this.snapshot();
++  };
++
++  Engine.prototype._barOut = function (b) {
++    var D = root.MSData;
++    return {
++      i: b.i | 0, t: b.t,
++      o: D.r3(b.o), h: D.r3(b.h), l: D.r3(b.l), c: D.r3(b.c),
++      v: D.r3(b.v), so: !!b.so
++    };
++  };
++
++  Engine.prototype._yminmax = function () {
++    var f = this.viewport.first, l = this.viewport.last;
++    var ymax = this.bars[f].h, ymin = this.bars[f].l;
++    for (var k = f + 1; k <= l; k++) {
++      if (this.bars[k].h > ymax) ymax = this.bars[k].h;
++      if (this.bars[k].l < ymin) ymin = this.bars[k].l;
++    }
++    return { ymin: ymin, ymax: ymax };
++  };
++
++  Engine.prototype._indOut = function (ind) {
++    var D = root.MSData;
++    var out = {};
++    for (var k in ind) {
++      out[k] = (ind[k] === null || ind[k] === undefined) ? null : D.r3(ind[k]);
++    }
++    return out;
++  };
++
++  /* 当日（最后一个已揭示 bar 所属交易日）统计：开/高/低/收/量/前收/涨跌 */
++  Engine.prototype.dayStats = function () {
++    var D = root.MSData;
++    var last1m = this.revealed - 1;
++    var day = Math.floor(last1m / D.MIN_PER_DAY);
++    var o = null, h = null, l = null, c = 0, v = 0;
++    var prev = null;
++    for (var i = 0; i <= last1m; i++) {
++      var b = this.bars1m[i];
++      if (Math.floor(b.i / D.MIN_PER_DAY) < day) prev = b.c;
++      if (Math.floor(b.i / D.MIN_PER_DAY) === day) {
++        if (o === null) o = b.o;
++        if (h === null || b.h > h) h = b.h;
++        if (l === null || b.l < l) l = b.l;
++        c = b.c;
++        v = v + b.v;
++      }
++    }
++    if (o === null) { o = this.bars1m[0].o; h = this.bars1m[0].h; l = this.bars1m[0].l; c = this.bars1m[0].c; }
++    if (prev === null) prev = this.bars1m[0].o;
++    var chg = c - prev;
++    return {
++      day: day,
++      open: D.r3(o), high: D.r3(h), low: D.r3(l), close: D.r3(c),
++      vol: D.r3(v), prevClose: D.r3(prev),
++      change: D.r3(chg), changePct: D.r3((prev !== 0) ? (chg / prev) * 100.0 : 0.0)
++    };
++  };
++
++  Engine.prototype.snapshot = function () {
++    var D = root.MSData, I = root.MSInd;
++    var vb = [];
++    for (var k = this.viewport.first; k <= this.viewport.last; k++) vb.push(this._barOut(this.bars[k]));
++    var lastIdx = this.bars.length - 1;
++    var prevClose = (lastIdx >= 1) ? this.bars[lastIdx - 1].c : this.bars[lastIdx].c;
++    var lastc = this.bars[lastIdx].c;
++    var change = lastc - prevClose;
++    var changePct = (prevClose !== 0) ? (change / prevClose) * 100.0 : 0.0;
++    var legend = {
++      last: this._barOut(this.bars[lastIdx]),
++      prevClose: D.r3(prevClose),
++      change: D.r3(change),
++      changePct: D.r3(changePct)
++    };
++    var ind = this._indOut(I.allAt(this.bars, lastIdx));
++    var kk;
++    for (kk in ind) legend[kk] = ind[kk];
++    var ch = null;
++    if (this.crosshair !== null && this.crosshair !== undefined) {
++      ch = { index: this.crosshair | 0, bar: this._barOut(this.bars[this.crosshair]) };
++      var ci = this._indOut(I.allAt(this.bars, this.crosshair));
++      for (kk in ci) ch[kk] = ci[kk];
++    }
++    var ym = this._yminmax();
++    return {
++      format: 'ms-snapshot-v1',
++      seed: this.seed,
++      symbol: this.symbol,
++      timeframe: this.timeframe,
++      tickIndex: this.revealed * D.TICKS_PER_BAR,
++      revealedBars: this.revealed,
++      totalBars: D.TOTAL_BARS,
++      barCount: this.bars.length,
++      viewport: { first: this.viewport.first, last: this.viewport.last },
++      bars: vb,
++      legend: legend,
++      crosshair: ch,
++      ymin: D.r3(ym.ymin),
++      ymax: D.r3(ym.ymax),
++      dayStats: this.dayStats(),
++      layout: LAYOUT
++    };
++  };
++
++  var api = { Engine: Engine, LAYOUT: LAYOUT, getStreams: getStreams };
++  if (typeof module !== 'undefined' && module.exports) module.exports = api;
++  else root.MSEngine = api;
++})(typeof self !== 'undefined' ? self : this);
+diff --git a/js/indicators.js b/js/indicators.js
+new file mode 100644
+index 0000000..97e6ad8
+--- /dev/null
++++ b/js/indicators.js
+@@ -0,0 +1,171 @@
++/* ============================================================
++ * ms-indicators.js — 技术指标库（MARKET_SPEC v1 公式，与 oracle.py 逐位一致）
++ *
++ * 全部输入为 bar 数组（{o,h,l,c,v}）。指标在允许索引之外返回 null。
++ * 规则：求和/迭代顺序固定升序；EMA 用 `prev + (x-prev)*k`；RSI 用 Wilder 平滑；
++ * √ 为 IEEE 正确舍入（JS 与 CPython 一致）。仅 + - * / floor sqrt。
++ * ============================================================ */
++(function (root) {
++  'use strict';
++
++  /* SMA(n)：含第 end 根 bar、窗口长度 n 的简单均值；索引不足返回 null */
++  function sma(bars, n, end) {
++    if (end === undefined) end = bars.length - 1;
++    if (end < n - 1 || n <= 0) return null;
++    var sum = 0.0;
++    for (var i = end - n + 1; i <= end; i++) sum = sum + bars[i].c;
++    return sum / n;
++  }
++
++  /* EMA(n)：以 SMA(n) 播种，此后 prev + (c - prev) * (2/(n+1))。
++     series = 整段 EMA 序列（含播种点），长度 = bars.length */
++  function emaSeries(bars, n) {
++    var out = new Array(bars.length);
++    if (bars.length < n) return out;
++    var sum = 0.0;
++    for (var i = 0; i < n; i++) sum = sum + bars[i].c;
++    var val = sum / n;
++    out[n - 1] = val;
++    var k = 2.0 / (n + 1.0);
++    for (var i = n; i < bars.length; i++) {
++      val = val + (bars[i].c - val) * k;
++      out[i] = val;
++    }
++    return out;
++  }
++
++  function emaAt(bars, n, end) {
++    if (end === undefined) end = bars.length - 1;
++    var s = emaSeries(bars, n);
++    return s[end] === undefined ? null : s[end];
++  }
++
++  /* RSI(n, Wilder)：自 i=1 迭代到 end（与 oracle.py 同序同式）：
++       gain=max(c[i]-c[i-1],0), loss=max(c[i-1]-c[i],0)
++       首个窗口 i=1..n 取均值；此后 avg=(prev*(n-1)+cur)/n
++       avgL=0 且 avgG>0 → 100；avgG=0 且 avgL>0 → 0；两者皆 0 → 50 */
++  function rsiAt(bars, n, end) {
++    if (end === undefined) end = bars.length - 1;
++    if (end < n || n <= 0 || n > bars.length) return null;
++    var avgG = 0.0, avgL = 0.0;
++    for (var i = 1; i <= end; i++) {
++      var d = bars[i].c - bars[i - 1].c;
++      var g = d > 0 ? d : 0.0;
++      var l = d < 0 ? -d : 0.0;
++      if (i <= n) {
++        avgG = avgG + g;
++        avgL = avgL + l;
++        if (i === n) { avgG = avgG / n; avgL = avgL / n; }
++      } else {
++        avgG = (avgG * (n - 1) + g) / n;
++        avgL = (avgL * (n - 1) + l) / n;
++      }
++    }
++    if (avgL === 0.0 && avgG === 0.0) return 50.0;
++    if (avgL === 0.0) return 100.0;
++    return 100.0 - 100.0 / (1.0 + avgG / avgL);
++  }
++
++  /* MACD(12,26,9) series → [macdLine, signal, hist] 数组（长度 = bars.length，无效处 null） */
++  function macdSeries(bars) {
++    var n = bars.length;
++    var fast = emaSeries(bars, 12);
++    var slow = emaSeries(bars, 26);
++    var line = new Array(n);
++    for (var i = 0; i < n; i++) {
++      if (fast[i] === undefined || slow[i] === undefined) line[i] = null;
++      else line[i] = fast[i] - slow[i];
++    }
++    /* signal = EMA9 of line，自 line 首个有效值(25)起以 SMA9 播种 */
++    var signal = new Array(n);
++    var hist = new Array(n);
++    var firstValid = 25;
++    var sum = 0.0, cnt = 0, val = null;
++    var k = 2.0 / (9.0 + 1.0);
++    for (var j = firstValid; j < n; j++) {
++      if (line[j] === null) { signal[j] = null; hist[j] = null; continue; }
++      if (cnt < 9) {
++        sum = sum + line[j];
++        cnt++;
++        if (cnt === 9) { val = sum / 9.0; signal[j] = val; hist[j] = line[j] - val; }
++        else { signal[j] = null; hist[j] = null; }
++      } else {
++        val = val + (line[j] - val) * k;
++        signal[j] = val;
++        hist[j] = line[j] - val;
++      }
++    }
++    return [line, signal, hist];
++  }
++
++  function macdAt(bars, end) {
++    if (end === undefined) end = bars.length - 1;
++    var s = macdSeries(bars);
++    return (s[0][end] === null || s[0][end] === undefined) ? null : [s[0][end], s[1][end], s[2][end]];
++  }
++
++  /* BOLL(20, 2)：mid = SMA20，band = mid ± 2·σ（总体标准差：Σ(x-mid)²/n 的平方根） */
++  function bollAt(bars, n, mult, end) {
++    if (end === undefined) end = bars.length - 1;
++    if (n === undefined) n = 20;
++    if (mult === undefined) mult = 2.0;
++    if (end < n - 1) return null;
++    var sum = 0.0;
++    for (var i = end - n + 1; i <= end; i++) sum = sum + bars[i].c;
++    var mid = sum / n;
++    var acc = 0.0;
++    for (var j = end - n + 1; j <= end; j++) {
++      var d = bars[j].c - mid;
++      acc = acc + d * d;
++    }
++    var sd = Math.sqrt(acc / n);
++    return [mid - mult * sd, mid, mid + mult * sd];
++  }
++
++  /* VWAP：Σ(tp·v)/Σ(v)，tp=(h+l+c)/3（视窗 = 当个交易时段，首根 bar 起累计） */
++  function vwapSeries(bars) {
++    var n = bars.length;
++    var out = new Array(n);
++    var num = 0.0, den = 0.0;
++    for (var i = 0; i < n; i++) {
++      if (bars[i].so) { num = 0.0; den = 0.0; }
++      var tp = (bars[i].h + bars[i].l + bars[i].c) / 3.0;
++      num = num + tp * bars[i].v;
++      den = den + bars[i].v;
++      out[i] = den === 0.0 ? null : num / den;
++    }
++    return out;
++  }
++
++  function vwapAt(bars, end) {
++    if (end === undefined) end = bars.length - 1;
++    var s = vwapSeries(bars);
++    return s[end] === null || s[end] === undefined ? null : s[end];
++  }
++
++  function allAt(bars, end) {
++    if (end === undefined) end = bars.length - 1;
++    var m = macdAt(bars, end);
++    var b = bollAt(bars, 20, 2.0, end);
++    return {
++      sma5: sma(bars, 5, end),
++      sma20: sma(bars, 20, end),
++      ema12: emaAt(bars, 12, end),
++      ema26: emaAt(bars, 26, end),
++      rsi14: rsiAt(bars, 14, end),
++      macd: m ? m[0] : null,
++      macdSignal: m ? m[1] : null,
++      macdHist: m ? m[2] : null,
++      bollMid: b ? b[1] : null,
++      bollUp: b ? b[2] : null,
++      bollDown: b ? b[0] : null,
++      vwap: vwapAt(bars, end)
++    };
++  }
++
++  var api = { sma: sma, emaSeries: emaSeries, emaAt: emaAt, rsiAt: rsiAt,
++              macdSeries: macdSeries, macdAt: macdAt, bollAt: bollAt,
++              vwapSeries: vwapSeries, vwapAt: vwapAt, allAt: allAt };
++  if (typeof module !== 'undefined' && module.exports) module.exports = api;
++  else root.MSInd = api;
++})(typeof self !== 'undefined' ? self : this);
+diff --git a/tests/fixtures/engine-goldens.json b/tests/fixtures/engine-goldens.json
+new file mode 100644
+index 0000000..1f2d0ad
+--- /dev/null
++++ b/tests/fixtures/engine-goldens.json
+@@ -0,0 +1 @@
++{"format":"ms-engine-fixture-v1","note":"由 verifier/oracle.py（独立 Python 实现）生成的固定快照，供 solution/reference/tests 的 Node 自测零容差比对。","checks":[{"id":"R1","title":"default reset","ops":[["reset",20260228,{"symbol":"XHG","timeframe":"1"}]],"expected_final":{"format":"ms-snapshot-v1","seed":20260228,"symbol":"XHG","timeframe":"1","tickIndex":18000,"revealedBars":300,"totalBars":2520,"barCount":300,"viewport":{"first":240,"last":299},"bars":[{"i":240,"t":1776781800000,"o":992.395,"h":995.045,"l":991.398,"c":994.17,"v":506673.0,"so":true},{"i":241,"t":1776781860000,"o":994.125,"h":994.175,"l":991.876,"c":994.052,"v":508834.0,"so":false},{"i":242,"t":1776781920000,"o":993.547,"h":994.932,"l":991.09,"c":994.932,"v":502752.0,"so":false},{"i":243,"t":1776781980000,"o":994.889,"h":997.602,"l":994.057,"c":996.063,"v":496068.0,"so":false},{"i":244,"t":1776782040000,"o":996.003,"h":996.176,"l":993.909,"c":994.184,"v":501927.0,"so":false},{"i":245,"t":1776782100000,"o":994.094,"h":997.215,"l":993.549,"c":995.609,"v":505235.0,"so":false},{"i":246,"t":1776782160000,"o":995.856,"h":997.628,"l":994.748,"c":997.07,"v":497361.0,"so":false},{"i":247,"t":1776782220000,"o":997.056,"h":997.51,"l":995.774,"c":996.981,"v":504016.0,"so":false},{"i":248,"t":1776782280000,"o":997.4,"h":999.655,"l":996.851,"c":999.443,"v":505632.0,"so":false},{"i":249,"t":1776782340000,"o":999.429,"h":1003.758,"l":999.429,"c":1003.114,"v":497384.0,"so":false},{"i":250,"t":1776782400000,"o":1003.185,"h":1003.699,"l":1000.848,"c":1001.289,"v":503079.0,"so":false},{"i":251,"t":1776782460000,"o":1001.483,"h":1003.265,"l":998.262,"c":1003.138,"v":496950.0,"so":false},{"i":252,"t":1776782520000,"o":1003.291,"h":1005.639,"l":1003.107,"c":1005.239,"v":509862.0,"so":false},{"i":253,"t":1776782580000,"o":1005.168,"h":1009.014,"l":1004.798,"c":1005.032,"v":499987.0,"so":false},{"i":254,"t":1776782640000,"o":1005.005,"h":1007.407,"l":1004.102,"c":1004.102,"v":508766.0,"so":false},{"i":255,"t":1776782700000,"o":1003.69,"h":1008.035,"l":1002.989,"c":1006.138,"v":490022.0,"so":false},{"i":256,"t":1776782760000,"o":1005.809,"h":1005.809,"l":1003.794,"c":1004.967,"v":496537.0,"so":false},{"i":257,"t":1776782820000,"o":1004.61,"h":1007.223,"l":1003.864,"c":1007.223,"v":497415.0,"so":false},{"i":258,"t":1776782880000,"o":1007.166,"h":1008.05,"l":1005.873,"c":1008.05,"v":501270.0,"so":false},{"i":259,"t":1776782940000,"o":1007.592,"h":1010.332,"l":1006.871,"c":1009.414,"v":497524.0,"so":false},{"i":260,"t":1776783000000,"o":1009.342,"h":1010.513,"l":1007.429,"c":1008.579,"v":503295.0,"so":false},{"i":261,"t":1776783060000,"o":1008.481,"h":1009.39,"l":1007.051,"c":1007.829,"v":499035.0,"so":false},{"i":262,"t":1776783120000,"o":1007.671,"h":1008.942,"l":1005.012,"c":1005.012,"v":501569.0,"so":false},{"i":263,"t":1776783180000,"o":1004.913,"h":1008.194,"l":1004.911,"c":1006.95,"v":498834.0,"so":false},{"i":264,"t":1776783240000,"o":1006.822,"h":1006.852,"l":1003.715,"c":1004.639,"v":502149.0,"so":false},{"i":265,"t":1776783300000,"o":1004.997,"h":1005.531,"l":1000.533,"c":1001.018,"v":500763.0,"so":false},{"i":266,"t":1776783360000,"o":1001.75,"h":1005.411,"l":1001.726,"c":1002.153,"v":493816.0,"so":false},{"i":267,"t":1776783420000,"o":1002.12,"h":1004.28,"l":1001.775,"c":1002.271,"v":496060.0,"so":false},{"i":268,"t":1776783480000,"o":1001.887,"h":1005.331,"l":1001.469,"c":1003.422,"v":499330.0,"so":false},{"i":269,"t":1776783540000,"o":1003.698,"h":1005.392,"l":1002.691,"c":1004.336,"v":497642.0,"so":false},{"i":270,"t":1776783600000,"o":1004.277,"h":1007.891,"l":1001.626,"c":1006.915,"v":486911.0,"so":false},{"i":271,"t":1776783660000,"o":1006.146,"h":1008.385,"l":1003.874,"c":1005.71,"v":494852.0,"so":false},{"i":272,"t":1776783720000,"o":1005.329,"h":1007.4,"l":1005.299,"c":1006.634,"v":508414.0,"so":false},{"i":273,"t":1776783780000,"o":1006.314,"h":1006.606,"l":1003.958,"c":1004.307,"v":503103.0,"so":false},{"i":274,"t":1776783840000,"o":1004.245,"h":1005.949,"l":1003.245,"c":1005.856,"v":502420.0,"so":false},{"i":275,"t":1776783900000,"o":1005.768,"h":1007.444,"l":1005.057,"c":1007.007,"v":507064.0,"so":false},{"i":276,"t":1776783960000,"o":1006.745,"h":1009.868,"l":1005.72,"c":1009.868,"v":505335.0,"so":false},{"i":277,"t":1776784020000,"o":1010.475,"h":1010.475,"l":1006.195,"c":1007.747,"v":500096.0,"so":false},{"i":278,"t":1776784080000,"o":1007.971,"h":1009.423,"l":1007.317,"c":1008.388,"v":506888.0,"so":false},{"i":279,"t":1776784140000,"o":1009.102,"h":1009.611,"l":1005.13,"c":1005.844,"v":508998.0,"so":false},{"i":280,"t":1776784200000,"o":1006.469,"h":1007.127,"l":1003.097,"c":1004.838,"v":509340.0,"so":false},{"i":281,"t":1776784260000,"o":1004.816,"h":1005.772,"l":1001.263,"c":1001.263,"v":507610.0,"so":false},{"i":282,"t":1776784320000,"o":1001.443,"h":1004.567,"l":1001.177,"c":1004.567,"v":501325.0,"so":false},{"i":283,"t":1776784380000,"o":1004.469,"h":1004.64,"l":1002.588,"c":1004.299,"v":504806.0,"so":false},{"i":284,"t":1776784440000,"o":1004.429,"h":1006.758,"l":1004.429,"c":1004.967,"v":504346.0,"so":false},{"i":285,"t":1776784500000,"o":1004.963,"h":1006.015,"l":1003.755,"c":1003.831,"v":500066.0,"so":false},{"i":286,"t":1776784560000,"o":1003.779,"h":1005.353,"l":1002.345,"c":1002.354,"v":495354.0,"so":false},{"i":287,"t":1776784620000,"o":1002.246,"h":1004.094,"l":1000.757,"c":1000.921,"v":508156.0,"so":false},{"i":288,"t":1776784680000,"o":1000.99,"h":1001.454,"l":999.042,"c":999.998,"v":495341.0,"so":false},{"i":289,"t":1776784740000,"o":999.964,"h":1000.034,"l":996.079,"c":998.778,"v":502128.0,"so":false},{"i":290,"t":1776784800000,"o":998.72,"h":999.922,"l":997.972,"c":998.819,"v":500823.0,"so":false},{"i":291,"t":1776784860000,"o":998.42,"h":999.513,"l":994.295,"c":999.409,"v":499956.0,"so":false},{"i":292,"t":1776784920000,"o":999.434,"h":1000.815,"l":998.867,"c":1000.23,"v":491854.0,"so":false},{"i":293,"t":1776784980000,"o":999.925,"h":1001.465,"l":996.353,"c":996.354,"v":495067.0,"so":false},{"i":294,"t":1776785040000,"o":995.937,"h":995.937,"l":992.064,"c":995.24,"v":508758.0,"so":false},{"i":295,"t":1776785100000,"o":995.533,"h":996.711,"l":994.537,"c":996.351,"v":505292.0,"so":false},{"i":296,"t":1776785160000,"o":996.291,"h":996.309,"l":993.502,"c":995.655,"v":500781.0,"so":false},{"i":297,"t":1776785220000,"o":995.678,"h":997.629,"l":994.176,"c":996.908,"v":502843.0,"so":false},{"i":298,"t":1776785280000,"o":996.882,"h":998.387,"l":996.278,"c":996.519,"v":495048.0,"so":false},{"i":299,"t":1776785340000,"o":996.758,"h":996.758,"l":993.981,"c":994.394,"v":502526.0,"so":false}],"legend":{"last":{"i":299,"t":1776785340000,"o":996.758,"h":996.758,"l":993.981,"c":994.394,"v":502526.0,"so":false},"prevClose":996.519,"change":-2.125,"changePct":-0.213,"sma5":995.965,"sma20":999.785,"ema12":997.576,"ema26":999.959,"rsi14":34.246,"macd":-2.383,"macdSignal":-1.93,"macdHist":-0.453,"bollMid":999.785,"bollUp":1006.621,"bollDown":992.948,"vwap":1002.12},"crosshair":null,"ymin":991.09,"ymax":1010.513,"dayStats":{"day":1,"open":992.395,"high":1010.513,"low":991.09,"close":994.394,"vol":30075288.0,"prevClose":991.905,"change":2.489,"changePct":0.251},"layout":{"main":{"w":1200,"h":640,"plot":{"left":64,"top":8,"width":1116,"height":492}},"vol":{"w":1200,"h":140,"plot":{"left":64,"top":10,"width":1116,"height":120}},"sub":{"w":1200,"h":180,"plot":{"left":64,"top":8,"width":1116,"height":152}}}}},{"id":"R2","title":"advance 100","ops":[["reset",20260228,{"symbol":"XHG","timeframe":"1"}],["advance",100]],"expected_final":{"format":"ms-snapshot-v1","seed":20260228,"symbol":"XHG","timeframe":"1","tickIndex":24000,"revealedBars":400,"totalBars":2520,"barCount":400,"viewport":{"first":340,"last":399},"bars":[{"i":340,"t":1776787800000,"o":1014.519,"h":1014.909,"l":1011.058,"c":1013.517,"v":492081.0,"so":false},{"i":341,"t":1776787860000,"o":1013.305,"h":1013.418,"l":1009.723,"c":1011.875,"v":500780.0,"so":false},{"i":342,"t":1776787920000,"o":1011.814,"h":1013.616,"l":1010.418,"c":1010.418,"v":500111.0,"so":false},{"i":343,"t":1776787980000,"o":1010.768,"h":1013.648,"l":1009.83,"c":1012.537,"v":503493.0,"so":false},{"i":344,"t":1776788040000,"o":1012.292,"h":1012.943,"l":1010.791,"c":1012.473,"v":503737.0,"so":false},{"i":345,"t":1776788100000,"o":1012.613,"h":1014.029,"l":1011.58,"c":1013.438,"v":505858.0,"so":false},{"i":346,"t":1776788160000,"o":1012.924,"h":1013.013,"l":1008.278,"c":1009.405,"v":500523.0,"so":false},{"i":347,"t":1776788220000,"o":1009.443,"h":1012.789,"l":1008.581,"c":1012.205,"v":495853.0,"so":false},{"i":348,"t":1776788280000,"o":1012.663,"h":1012.663,"l":1009.151,"c":1010.581,"v":511961.0,"so":false},{"i":349,"t":1776788340000,"o":1010.699,"h":1011.037,"l":1008.406,"c":1010.616,"v":503369.0,"so":false},{"i":350,"t":1776788400000,"o":1010.441,"h":1013.422,"l":1010.319,"c":1012.971,"v":503857.0,"so":false},{"i":351,"t":1776788460000,"o":1012.974,"h":1013.785,"l":1010.803,"c":1013.704,"v":501264.0,"so":false},{"i":352,"t":1776788520000,"o":1014.046,"h":1021.064,"l":1014.046,"c":1021.022,"v":499567.0,"so":false},{"i":353,"t":1776788580000,"o":1020.929,"h":1023.709,"l":1020.568,"c":1022.196,"v":504786.0,"so":false},{"i":354,"t":1776788640000,"o":1022.254,"h":1024.328,"l":1019.18,"c":1019.451,"v":500500.0,"so":false},{"i":355,"t":1776788700000,"o":1019.072,"h":1020.081,"l":1017.572,"c":1017.74,"v":496160.0,"so":false},{"i":356,"t":1776788760000,"o":1017.033,"h":1019.388,"l":1016.286,"c":1019.388,"v":503750.0,"so":false},{"i":357,"t":1776788820000,"o":1019.777,"h":1022.705,"l":1018.448,"c":1020.276,"v":499209.0,"so":false},{"i":358,"t":1776788880000,"o":1020.508,"h":1024.163,"l":1019.119,"c":1023.987,"v":500101.0,"so":false},{"i":359,"t":1776788940000,"o":1024.074,"h":1024.184,"l":1020.448,"c":1023.776,"v":499754.0,"so":false},{"i":360,"t":1776794400000,"o":1023.323,"h":1028.219,"l":1022.356,"c":1027.776,"v":499503.0,"so":true},{"i":361,"t":1776794460000,"o":1027.566,"h":1030.525,"l":1026.952,"c":1030.323,"v":503971.0,"so":false},{"i":362,"t":1776794520000,"o":1030.276,"h":1032.882,"l":1029.315,"c":1031.855,"v":496693.0,"so":false},{"i":363,"t":1776794580000,"o":1031.725,"h":1034.805,"l":1031.662,"c":1032.318,"v":501028.0,"so":false},{"i":364,"t":1776794640000,"o":1032.694,"h":1035.847,"l":1031.814,"c":1033.239,"v":496394.0,"so":false},{"i":365,"t":1776794700000,"o":1033.229,"h":1034.56,"l":1030.317,"c":1030.422,"v":503823.0,"so":false},{"i":366,"t":1776794760000,"o":1030.871,"h":1031.399,"l":1027.833,"c":1029.235,"v":495017.0,"so":false},{"i":367,"t":1776794820000,"o":1028.841,"h":1029.018,"l":1023.617,"c":1025.289,"v":499373.0,"so":false},{"i":368,"t":1776794880000,"o":1025.601,"h":1029.654,"l":1025.536,"c":1028.129,"v":503096.0,"so":false},{"i":369,"t":1776794940000,"o":1027.861,"h":1027.951,"l":1024.85,"c":1025.444,"v":500674.0,"so":false},{"i":370,"t":1776795000000,"o":1025.715,"h":1027.006,"l":1022.597,"c":1023.206,"v":500818.0,"so":false},{"i":371,"t":1776795060000,"o":1023.218,"h":1025.181,"l":1021.044,"c":1021.044,"v":506547.0,"so":false},{"i":372,"t":1776795120000,"o":1020.977,"h":1021.14,"l":1018.185,"c":1020.284,"v":497130.0,"so":false},{"i":373,"t":1776795180000,"o":1020.461,"h":1021.853,"l":1018.946,"c":1019.994,"v":496403.0,"so":false},{"i":374,"t":1776795240000,"o":1019.478,"h":1020.536,"l":1018.544,"c":1019.307,"v":495812.0,"so":false},{"i":375,"t":1776795300000,"o":1019.525,"h":1021.707,"l":1017.495,"c":1020.476,"v":499173.0,"so":false},{"i":376,"t":1776795360000,"o":1020.721,"h":1022.533,"l":1019.181,"c":1019.181,"v":493271.0,"so":false},{"i":377,"t":1776795420000,"o":1019.067,"h":1019.067,"l":1012.469,"c":1012.823,"v":503267.0,"so":false},{"i":378,"t":1776795480000,"o":1012.522,"h":1013.165,"l":1010.099,"c":1010.099,"v":502814.0,"so":false},{"i":379,"t":1776795540000,"o":1009.88,"h":1010.963,"l":1008.13,"c":1010.845,"v":492158.0,"so":false},{"i":380,"t":1776795600000,"o":1010.818,"h":1011.908,"l":1010.292,"c":1011.417,"v":501177.0,"so":false},{"i":381,"t":1776795660000,"o":1011.494,"h":1014.302,"l":1010.538,"c":1010.925,"v":504622.0,"so":false},{"i":382,"t":1776795720000,"o":1010.586,"h":1011.474,"l":1006.39,"c":1006.39,"v":494510.0,"so":false},{"i":383,"t":1776795780000,"o":1006.584,"h":1008.094,"l":1006.055,"c":1007.003,"v":496739.0,"so":false},{"i":384,"t":1776795840000,"o":1006.872,"h":1008.403,"l":1006.345,"c":1006.595,"v":502696.0,"so":false},{"i":385,"t":1776795900000,"o":1006.383,"h":1009.909,"l":1005.158,"c":1009.909,"v":501484.0,"so":false},{"i":386,"t":1776795960000,"o":1009.306,"h":1009.344,"l":1007.245,"c":1008.454,"v":493502.0,"so":false},{"i":387,"t":1776796020000,"o":1008.581,"h":1009.879,"l":1007.144,"c":1009.365,"v":504742.0,"so":false},{"i":388,"t":1776796080000,"o":1009.503,"h":1012.404,"l":1009.34,"c":1011.312,"v":500575.0,"so":false},{"i":389,"t":1776796140000,"o":1011.158,"h":1012.577,"l":1009.622,"c":1011.778,"v":500795.0,"so":false},{"i":390,"t":1776796200000,"o":1011.98,"h":1014.588,"l":1011.935,"c":1013.025,"v":502372.0,"so":false},{"i":391,"t":1776796260000,"o":1013.268,"h":1013.979,"l":1008.545,"c":1009.04,"v":506779.0,"so":false},{"i":392,"t":1776796320000,"o":1008.822,"h":1010.918,"l":1007.62,"c":1010.69,"v":507245.0,"so":false},{"i":393,"t":1776796380000,"o":1010.458,"h":1013.313,"l":1009.001,"c":1012.296,"v":498358.0,"so":false},{"i":394,"t":1776796440000,"o":1012.16,"h":1014.297,"l":1011.0,"c":1013.68,"v":497895.0,"so":false},{"i":395,"t":1776796500000,"o":1013.726,"h":1017.483,"l":1013.042,"c":1017.483,"v":500487.0,"so":false},{"i":396,"t":1776796560000,"o":1017.668,"h":1019.901,"l":1017.622,"c":1018.659,"v":492857.0,"so":false},{"i":397,"t":1776796620000,"o":1018.978,"h":1021.179,"l":1018.478,"c":1019.667,"v":503940.0,"so":false},{"i":398,"t":1776796680000,"o":1019.005,"h":1019.676,"l":1016.684,"c":1017.693,"v":502146.0,"so":false},{"i":399,"t":1776796740000,"o":1017.353,"h":1019.913,"l":1015.65,"c":1015.755,"v":497097.0,"so":false}],"legend":{"last":{"i":399,"t":1776796740000,"o":1017.353,"h":1019.913,"l":1015.65,"c":1015.755,"v":497097.0,"so":false},"prevClose":1017.693,"change":-1.938,"changePct":-0.19,"sma5":1017.851,"sma20":1012.057,"ema12":1015.051,"ema26":1014.831,"rsi14":51.859,"macd":0.221,"macdSignal":-0.92,"macdHist":1.14,"bollMid":1012.057,"bollUp":1019.875,"bollDown":1004.238,"vwap":1017.935},"crosshair":null,"ymin":1005.158,"ymax":1035.847,"dayStats":{"day":1,"open":992.395,"high":1035.847,"low":991.09,"close":1015.755,"vol":80158352.0,"prevClose":991.905,"change":23.85,"changePct":2.404},"layout":{"main":{"w":1200,"h":640,"plot":{"left":64,"top":8,"width":1116,"height":492}},"vol":{"w":1200,"h":140,"plot":{"left":64,"top":10,"width":1116,"height":120}},"sub":{"w":1200,"h":180,"plot":{"left":64,"top":8,"width":1116,"height":152}}}}},{"id":"R3","title":"5m + advance 300","ops":[["reset",20260228,{"symbol":"XHG","timeframe":"5"}],["advance",300]],"expected_final":{"format":"ms-snapshot-v1","seed":20260228,"symbol":"XHG","timeframe":"5","tickIndex":36000,"revealedBars":600,"totalBars":2520,"barCount":120,"viewport":{"first":60,"last":119},"bars":[{"i":300,"t":1776785400000,"o":994.657,"h":1000.284,"l":992.754,"c":1000.075,"v":2515697.0,"so":false},{"i":305,"t":1776785700000,"o":1000.151,"h":1010.706,"l":997.328,"c":1006.603,"v":2504592.0,"so":false},{"i":310,"t":1776786000000,"o":1006.821,"h":1019.6,"l":1005.215,"c":1018.674,"v":2511748.0,"so":false},{"i":315,"t":1776786300000,"o":1018.896,"h":1025.782,"l":1016.785,"c":1017.635,"v":2509595.0,"so":false},{"i":320,"t":1776786600000,"o":1017.75,"h":1019.518,"l":1013.913,"c":1015.988,"v":2516704.0,"so":false},{"i":325,"t":1776786900000,"o":1015.653,"h":1015.754,"l":1003.159,"c":1003.939,"v":2502628.0,"so":false},{"i":330,"t":1776787200000,"o":1003.885,"h":1012.108,"l":1003.367,"c":1012.108,"v":2504094.0,"so":false},{"i":335,"t":1776787500000,"o":1012.038,"h":1016.928,"l":1011.677,"c":1014.83,"v":2494309.0,"so":false},{"i":340,"t":1776787800000,"o":1014.519,"h":1014.909,"l":1009.723,"c":1012.473,"v":2500202.0,"so":false},{"i":345,"t":1776788100000,"o":1012.613,"h":1014.029,"l":1008.278,"c":1010.616,"v":2517564.0,"so":false},{"i":350,"t":1776788400000,"o":1010.441,"h":1024.328,"l":1010.319,"c":1019.451,"v":2509974.0,"so":false},{"i":355,"t":1776788700000,"o":1019.072,"h":1024.184,"l":1016.286,"c":1023.776,"v":2498974.0,"so":false},{"i":360,"t":1776794400000,"o":1023.323,"h":1035.847,"l":1022.356,"c":1033.239,"v":2497589.0,"so":true},{"i":365,"t":1776794700000,"o":1033.229,"h":1034.56,"l":1023.617,"c":1025.444,"v":2501983.0,"so":false},{"i":370,"t":1776795000000,"o":1025.715,"h":1027.006,"l":1018.185,"c":1019.307,"v":2496710.0,"so":false},{"i":375,"t":1776795300000,"o":1019.525,"h":1022.533,"l":1008.13,"c":1010.845,"v":2490683.0,"so":false},{"i":380,"t":1776795600000,"o":1010.818,"h":1014.302,"l":1006.055,"c":1006.595,"v":2499744.0,"so":false},{"i":385,"t":1776795900000,"o":1006.383,"h":1012.577,"l":1005.158,"c":1011.778,"v":2501098.0,"so":false},{"i":390,"t":1776796200000,"o":1011.98,"h":1014.588,"l":1007.62,"c":1013.68,"v":2512649.0,"so":false},{"i":395,"t":1776796500000,"o":1013.726,"h":1021.179,"l":1013.042,"c":1015.755,"v":2496527.0,"so":false},{"i":400,"t":1776796800000,"o":1015.548,"h":1016.58,"l":1006.713,"c":1007.493,"v":2530811.0,"so":false},{"i":405,"t":1776797100000,"o":1007.868,"h":1007.868,"l":997.226,"c":998.217,"v":2505238.0,"so":false},{"i":410,"t":1776797400000,"o":998.353,"h":1000.425,"l":990.353,"c":992.375,"v":2509888.0,"so":false},{"i":415,"t":1776797700000,"o":992.24,"h":996.096,"l":989.872,"c":995.983,"v":2510862.0,"so":false},{"i":420,"t":1776798000000,"o":996.433,"h":998.547,"l":986.754,"c":987.416,"v":2507316.0,"so":false},{"i":425,"t":1776798300000,"o":986.666,"h":995.142,"l":986.012,"c":993.358,"v":2518553.0,"so":false},{"i":430,"t":1776798600000,"o":993.511,"h":1000.873,"l":992.582,"c":995.494,"v":2512252.0,"so":false},{"i":435,"t":1776798900000,"o":995.83,"h":999.074,"l":991.759,"c":994.345,"v":2516454.0,"so":false},{"i":440,"t":1776799200000,"o":994.358,"h":995.664,"l":988.813,"c":989.549,"v":2504074.0,"so":false},{"i":445,"t":1776799500000,"o":989.513,"h":990.715,"l":983.108,"c":983.108,"v":2492338.0,"so":false},{"i":450,"t":1776799800000,"o":983.107,"h":984.96,"l":971.567,"c":971.879,"v":2503250.0,"so":false},{"i":455,"t":1776800100000,"o":972.316,"h":975.177,"l":967.192,"c":970.983,"v":2510499.0,"so":false},{"i":460,"t":1776800400000,"o":970.827,"h":976.099,"l":969.387,"c":973.939,"v":2490307.0,"so":false},{"i":465,"t":1776800700000,"o":973.82,"h":976.102,"l":969.748,"c":974.804,"v":2504021.0,"so":false},{"i":470,"t":1776801000000,"o":974.605,"h":977.234,"l":972.614,"c":974.194,"v":2512199.0,"so":false},{"i":475,"t":1776801300000,"o":974.442,"h":981.076,"l":973.817,"c":979.762,"v":2505037.0,"so":false},{"i":480,"t":1776868200000,"o":979.857,"h":991.716,"l":979.857,"c":988.117,"v":2488221.0,"so":true},{"i":485,"t":1776868500000,"o":988.501,"h":991.734,"l":981.928,"c":982.555,"v":2519551.0,"so":false},{"i":490,"t":1776868800000,"o":982.456,"h":995.218,"l":981.878,"c":993.237,"v":2496516.0,"so":false},{"i":495,"t":1776869100000,"o":992.682,"h":997.251,"l":990.684,"c":993.259,"v":2486841.0,"so":false},{"i":500,"t":1776869400000,"o":993.465,"h":993.81,"l":986.476,"c":987.389,"v":2506417.0,"so":false},{"i":505,"t":1776869700000,"o":987.111,"h":987.773,"l":980.715,"c":981.819,"v":2518043.0,"so":false},{"i":510,"t":1776870000000,"o":982.127,"h":992.783,"l":982.127,"c":990.494,"v":2493943.0,"so":false},{"i":515,"t":1776870300000,"o":990.154,"h":990.659,"l":979.828,"c":986.547,"v":2495278.0,"so":false},{"i":520,"t":1776870600000,"o":986.292,"h":989.381,"l":982.232,"c":989.381,"v":2513275.0,"so":false},{"i":525,"t":1776870900000,"o":989.43,"h":993.423,"l":988.405,"c":993.245,"v":2492718.0,"so":false},{"i":530,"t":1776871200000,"o":992.913,"h":1004.856,"l":992.266,"c":1004.856,"v":2507136.0,"so":false},{"i":535,"t":1776871500000,"o":1004.515,"h":1008.241,"l":1001.494,"c":1004.086,"v":2499077.0,"so":false},{"i":540,"t":1776871800000,"o":1003.922,"h":1006.607,"l":1002.098,"c":1004.122,"v":2497109.0,"so":false},{"i":545,"t":1776872100000,"o":1004.621,"h":1007.293,"l":997.942,"c":998.518,"v":2502390.0,"so":false},{"i":550,"t":1776872400000,"o":998.753,"h":1003.838,"l":997.606,"c":1001.636,"v":2513834.0,"so":false},{"i":555,"t":1776872700000,"o":1001.577,"h":1006.615,"l":998.991,"c":1006.278,"v":2511324.0,"so":false},{"i":560,"t":1776873000000,"o":1006.698,"h":1011.966,"l":1006.19,"c":1011.863,"v":2509335.0,"so":false},{"i":565,"t":1776873300000,"o":1012.009,"h":1015.314,"l":1009.73,"c":1011.81,"v":2511036.0,"so":false},{"i":570,"t":1776873600000,"o":1011.855,"h":1017.911,"l":1010.63,"c":1016.966,"v":2520435.0,"so":false},{"i":575,"t":1776873900000,"o":1017.365,"h":1017.953,"l":1011.983,"c":1014.803,"v":2512465.0,"so":false},{"i":580,"t":1776874200000,"o":1014.76,"h":1017.661,"l":1009.932,"c":1009.932,"v":2509742.0,"so":false},{"i":585,"t":1776874500000,"o":1010.396,"h":1015.816,"l":1006.793,"c":1012.657,"v":2519858.0,"so":false},{"i":590,"t":1776874800000,"o":1012.845,"h":1013.356,"l":1006.107,"c":1009.753,"v":2498489.0,"so":false},{"i":595,"t":1776875100000,"o":1009.927,"h":1019.622,"l":1007.255,"c":1019.091,"v":2503975.0,"so":false}],"legend":{"last":{"i":595,"t":1776875100000,"o":1009.927,"h":1019.622,"l":1007.255,"c":1019.091,"v":2503975.0,"so":false},"prevClose":1009.753,"change":9.337,"changePct":0.925,"sma5":1013.247,"sma20":1002.762,"ema12":1009.427,"ema26":1003.458,"rsi14":63.578,"macd":5.969,"macdSignal":4.568,"macdHist":1.4,"bollMid":1002.762,"bollUp":1024.552,"bollDown":980.973,"vwap":999.963},"crosshair":null,"ymin":967.192,"ymax":1035.847,"dayStats":{"day":2,"open":979.857,"high":1019.622,"low":979.828,"close":1019.091,"vol":60127008.0,"prevClose":979.762,"change":39.329,"changePct":4.014},"layout":{"main":{"w":1200,"h":640,"plot":{"left":64,"top":8,"width":1116,"height":492}},"vol":{"w":1200,"h":140,"plot":{"left":64,"top":10,"width":1116,"height":120}},"sub":{"w":1200,"h":180,"plot":{"left":64,"top":8,"width":1116,"height":152}}}}},{"id":"R4","title":"HSE 30m + advance 700 + zoomIn + crosshair 5","ops":[["reset",20260228,{"symbol":"HSE","timeframe":"30"}],["advance",700],["zoomIn"],["crosshair",5]],"expected_final":{"format":"ms-snapshot-v1","seed":20260228,"symbol":"HSE","timeframe":"30","tickIndex":60000,"revealedBars":1000,"totalBars":2520,"barCount":34,"viewport":{"first":24,"last":33},"bars":[{"i":720,"t":1776954600000,"o":48.782,"h":49.345,"l":47.18,"c":48.26,"v":4497961.0,"so":true},{"i":750,"t":1776956400000,"o":48.253,"h":48.989,"l":47.909,"c":48.323,"v":4488190.0,"so":false},{"i":780,"t":1776958200000,"o":48.308,"h":49.443,"l":47.58,"c":47.712,"v":4486977.0,"so":false},{"i":810,"t":1776960000000,"o":47.748,"h":48.317,"l":46.57,"c":46.753,"v":4510525.0,"so":false},{"i":840,"t":1776967200000,"o":46.74,"h":47.06,"l":46.013,"c":46.18,"v":4506140.0,"so":true},{"i":870,"t":1776969000000,"o":46.128,"h":46.457,"l":45.212,"c":45.212,"v":4489479.0,"so":false},{"i":900,"t":1776970800000,"o":45.201,"h":45.851,"l":45.101,"c":45.582,"v":4487069.0,"so":false},{"i":930,"t":1776972600000,"o":45.582,"h":46.379,"l":45.5,"c":45.914,"v":4521519.0,"so":false},{"i":960,"t":1777041000000,"o":45.872,"h":45.905,"l":44.171,"c":44.708,"v":4538326.0,"so":true},{"i":990,"t":1777042800000,"o":44.706,"h":44.761,"l":44.055,"c":44.339,"v":1486935.0,"so":false}],"legend":{"last":{"i":990,"t":1777042800000,"o":44.706,"h":44.761,"l":44.055,"c":44.339,"v":1486935.0,"so":false},"prevClose":44.708,"change":-0.369,"changePct":-0.825,"sma5":45.151,"sma20":48.752,"ema12":46.698,"ema26":49.384,"rsi14":23.528,"macd":-2.686,"macdSignal":-2.572,"macdHist":-0.114,"bollMid":48.752,"bollUp":55.063,"bollDown":42.44,"vwap":44.794},"crosshair":{"index":5,"bar":{"i":150,"t":1776709800000,"o":54.124,"h":55.209,"l":53.064,"c":55.054,"v":4507676.0,"so":false},"sma5":53.733,"sma20":null,"ema12":null,"ema26":null,"rsi14":null,"macd":null,"macdSignal":null,"macdHist":null,"bollMid":null,"bollUp":null,"bollDown":null,"vwap":54.114},"ymin":44.055,"ymax":49.443,"dayStats":{"day":4,"open":45.872,"high":45.905,"low":44.055,"close":44.339,"vol":6025261.0,"prevClose":45.914,"change":-1.575,"changePct":-3.43},"layout":{"main":{"w":1200,"h":640,"plot":{"left":64,"top":8,"width":1116,"height":492}},"vol":{"w":1200,"h":140,"plot":{"left":64,"top":10,"width":1116,"height":120}},"sub":{"w":1200,"h":180,"plot":{"left":64,"top":8,"width":1116,"height":152}}}}}]}
+diff --git a/tests/market.test.js b/tests/market.test.js
+new file mode 100644
+index 0000000..693b7d7
+--- /dev/null
++++ b/tests/market.test.js
+@@ -0,0 +1,233 @@
++/* Node self-tests for #10753「星港行情走势数据看板」reference (MARKET_SPEC v1).
++ * Run: node --test tests/market.test.js   (Node >= 22, no dependencies)
++ */
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const path = require('node:path');
++const fs = require('node:fs');
++
++globalThis.self = globalThis;
++globalThis.MSData = require('../js/data.js');
++globalThis.MSInd = require('../js/indicators.js');
++const MOD = require('../js/engine.js');
++const D = globalThis.MSData;
++const I = globalThis.MSInd;
++const SEED = 20260228;
++const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'engine-goldens.json'), 'utf8'));
++
++test('T01 constants match MARKET_SPEC v1', () => {
++  assert.equal(D.SEED_BASE, 0x5EED2028);
++  assert.equal(D.TICKS_PER_BAR, 60);
++  assert.equal(D.MIN_PER_DAY, 240);
++  assert.equal(D.MORNING, 120);
++  assert.equal(D.WARMUP_BARS, 120);
++  assert.equal(D.DAYS, 10);
++  assert.equal(D.TOTAL_BARS, 2520);
++  assert.equal(D.BASE_MS, 1776695400000);
++  assert.equal(D.SYMBOLS.length, 6);
++  assert.equal(D.DIVISOR, 2.10155);
++  assert.deepEqual(Object.keys(MOD.LAYOUT), ['main', 'vol', 'sub']);
++  assert.deepEqual(MOD.LAYOUT.main.plot, { left: 64, top: 8, width: 1116, height: 492 });
++});
++
++test('T02 mulberry32 fixed vector (0x5EED2028)', () => {
++  const r = D.mulberry32(0x5EED2028);
++  const got = [r(), r(), r(), r()];
++  const exp = [0.35749922040849924, 0.16248430404812098, 0.2427838845178485, 0.21547448192723095];
++  assert.deepEqual(got, exp);
++  const r2 = D.mulberry32(0x5EED2028);
++  assert.equal(r2(), got[0]);
++});
++
++test('T03 stock stream deterministic first ticks (BLE)', () => {
++  const a = D.genStream('BLE');
++  const b = D.genStream('BLE');
++  assert.equal(a.prices.length, D.TOTAL_BARS * D.TICKS_PER_BAR);
++  assert.equal(D.r3(a.prices[0]), 88.308);
++  assert.equal(D.r3(a.prices[1]), 88.299);
++  assert.equal(D.r3(a.prices[2]), 88.352);
++  assert.equal(a.vols[0], 1439);
++  assert.equal(a.vols[1], 1769);
++  assert.equal(a.prices[12345], b.prices[12345]);
++});
++
++test('T04 synthetic index XHG is weighted average / divisor', () => {
++  const streams = {};
++  for (const s of D.SYMBOLS) if (s.kind === 'stock') streams[s.code] = D.genStream(s.code);
++  const idx = D.genIndex(streams);
++  assert.equal(D.r3(idx.prices[0]), 999.747);
++  const t = 777;
++  let acc = 0;
++  for (const s of D.SYMBOLS) if (s.kind === 'stock') acc += s.weight * streams[s.code].prices[t];
++  assert.equal(idx.prices[t], acc / D.DIVISOR);
++  let vsum = 0;
++  for (const s of D.SYMBOLS) if (s.kind === 'stock') vsum += streams[s.code].vols[t];
++  assert.equal(idx.vols[t], vsum);
++});
++
++test('T05 session calendar: lunch gap is 91 minutes between 11:29 and 13:00 bars', () => {
++  assert.equal(D.openMs(0), 1776695400000);
++  assert.equal(D.openMs(119), 1776702540000);
++  assert.equal(D.openMs(120), 1776708000000);
++  assert.equal((D.openMs(120) - D.openMs(119)) / 60000, 91);
++  assert.equal(D.isSessionOpen(0), true);
++  assert.equal(D.isSessionOpen(1), false);
++  assert.equal(D.isSessionOpen(119), false);
++  assert.equal(D.isSessionOpen(120), true);
++  assert.equal(D.isSessionOpen(239), false);
++  assert.equal(D.isSessionOpen(240), true);
++});
++
++test('T06 aggregate1m truncates partial last bar and aggregates OHLCV', () => {
++  const st = D.genStream('HSE');
++  const bars = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, 123 * D.TICKS_PER_BAR + 17);
++  assert.equal(bars.length, 124);
++  const full = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, 123 * D.TICKS_PER_BAR);
++  assert.equal(full.length, 123);
++  assert.equal(bars[123].v > 0, true);
++  assert.equal(full[122].v > bars[123].v, true);
++  const b = bars[5];
++  let hi = -Infinity, lo = Infinity, vol = 0;
++  for (let j = 0; j < 60; j++) {
++    const p = st.prices[5 * 60 + j];
++    if (p > hi) hi = p; if (p < lo) lo = p; vol += st.vols[5 * 60 + j];
++  }
++  assert.equal(b.h, hi); assert.equal(b.l, lo); assert.equal(b.v, vol);
++  assert.equal(b.o, st.prices[5 * 60]); assert.equal(b.c, st.prices[5 * 60 + 59]);
++});
++
++test('T07 session-aware multi-timeframe aggregation counts (300 bars)', () => {
++  const streams = {};
++  for (const s of D.SYMBOLS) if (s.kind === 'stock') streams[s.code] = D.genStream(s.code);
++  const st = D.genIndex(streams);
++  const b300 = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, 300 * D.TICKS_PER_BAR);
++  assert.equal(b300.length, 300);
++  assert.equal(D.aggregate(b300, 5).length, 60);
++  assert.equal(D.aggregate(b300, 30).length, 10);
++  assert.equal(D.aggregate(b300, 60).length, 5);
++  const a5 = D.aggregate(b300, 5);
++  assert.equal(a5[0].i, 0);
++  assert.equal(a5[24].i, 120);
++  assert.equal(a5[59].i, 295);
++  assert.equal(a5[24].so, true);
++  const a30 = D.aggregate(b300, 30);
++  assert.equal(a30[4].i, 120);
++  assert.equal(a30[4].so, true);
++  const a60 = D.aggregate(b300, 60);
++  assert.deepEqual(a60.map((x) => x.i), [0, 60, 120, 180, 240]);
++});
++
++test('T08 r3 rounding contract (floor(v*1000+0.5)/1000)', () => {
++  assert.equal(D.r3(1.2345), 1.235);
++  assert.equal(D.r3(1.2344), 1.234);
++  assert.equal(D.r3(-0.0006), -0.001);
++  assert.equal(D.r3(0), 0);
++  assert.equal(D.r3(1000.0005), 1000.001);
++});
++
++test('T09 indicators null boundaries (SMA20 / EMA26 / RSI14 / BOLL20 / MACD signal)', () => {
++  const st = D.genStream('JGA');
++  const bars = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, 60 * D.TICKS_PER_BAR);
++  assert.equal(I.sma(bars, 20, 18), null);
++  assert.notEqual(I.sma(bars, 20, 19), null);
++  assert.equal(I.emaAt(bars, 26, 24), null);
++  assert.notEqual(I.emaAt(bars, 26, 25), null);
++  assert.equal(I.rsiAt(bars, 14, 13), null);
++  assert.notEqual(I.rsiAt(bars, 14, 14), null);
++  assert.equal(I.bollAt(bars, 20, 2.0, 18), null);
++  assert.notEqual(I.bollAt(bars, 20, 2.0, 19), null);
++  assert.equal(I.macdAt(bars, 24), null);
++  assert.notEqual(I.macdAt(bars, 25)[0], null);
++  assert.equal(I.macdAt(bars, 25)[1], null);
++  assert.notEqual(I.macdAt(bars, 33)[1], null);
++});
++
++test('T10 VWAP resets at every session open (p=0 and p=120)', () => {
++  const st = D.genStream('QLM');
++  const bars = D.aggregate1m(st.prices, st.vols, D.TOTAL_BARS, 130 * D.TICKS_PER_BAR);
++  const vw = I.vwapSeries(bars);
++  assert.equal(vw[119] !== null, true);
++  const tp = (bars[120].h + bars[120].l + bars[120].c) / 3;
++  assert.equal(Math.abs(vw[120] - tp) < 1e-9, true);
++  assert.notEqual(D.r3(vw[119]), D.r3(vw[120]));
++  assert.notEqual(D.r3(vw[121]), D.r3(vw[120]));
++});
++
++test('T11 reset default state snapshot metadata', () => {
++  const e = new MOD.Engine();
++  const s = e.reset(SEED);
++  assert.equal(s.format, 'ms-snapshot-v1');
++  assert.equal(s.seed, SEED);
++  assert.equal(s.symbol, 'XHG');
++  assert.equal(s.timeframe, '1');
++  assert.equal(s.revealedBars, 300);
++  assert.equal(s.tickIndex, 18000);
++  assert.equal(s.totalBars, 2520);
++  assert.equal(s.barCount, 300);
++  assert.deepEqual(s.viewport, { first: 240, last: 299 });
++  assert.equal(s.bars.length, 60);
++  assert.equal(s.legend.last.i, 299);
++  assert.equal(s.dayStats.day, 1);
++  assert.equal(s.crosshair, null);
++});
++
++test('T12 zoomIn / zoomOut follow-mode viewport lengths', () => {
++  const e = new MOD.Engine();
++  e.reset(SEED);
++  assert.deepEqual(e.zoomIn().viewport, { first: 270, last: 299 });
++  assert.deepEqual(e.zoomIn().viewport, { first: 285, last: 299 });
++  assert.deepEqual(e.zoomIn().viewport, { first: 290, last: 299 });
++  assert.deepEqual(e.zoomOut().viewport, { first: 280, last: 299 });
++  const s = e.advance(5);
++  assert.equal(s.revealedBars, 305);
++  assert.deepEqual(s.viewport, { first: 285, last: 304 });
++  assert.equal(e.follow, true);
++});
++
++test('T13 panBar clamps at both ends and disables follow', () => {
++  const e = new MOD.Engine();
++  e.reset(SEED);
++  e.advance(600);
++  assert.deepEqual(e.panBar(-50).viewport, { first: 790, last: 849 });
++  assert.deepEqual(e.panBar(-5000).viewport, { first: 0, last: 59 });
++  assert.deepEqual(e.panBar(9999).viewport, { first: 840, last: 899 });
++  assert.equal(e.follow, false);
++});
++
++test('T14 crosshair bounds and overlay toggles', () => {
++  const e = new MOD.Engine();
++  e.reset(SEED);
++  e.advance(500);
++  assert.equal(e.setCrosshair(100).crosshair.index, 100);
++  assert.equal(e.setCrosshair(9999).crosshair, null);
++  assert.equal(e.setCrosshair(-1).crosshair, null);
++  e.setOverlays({ boll: true, sub: 'macd' });
++  assert.equal(e.overlays.boll, true);
++  assert.equal(e.overlays.sub, 'macd');
++  assert.equal(typeof e.snapshot().overlays, 'undefined');
++  assert.equal(e.setTimeframe('60').timeframe, '60');
++  assert.equal(e.setTimeframe('60').barCount > 0, true);
++});
++
++test('T15 oracle fixture zero-tolerance for R1..R4', () => {
++  for (const chk of FIX.checks) {
++    const e = new MOD.Engine();
++    for (const op of chk.ops) {
++      const n = op[0];
++      if (n === 'reset') e.reset(op[1], op[2]);
++      else if (n === 'advance') e.advance(op[1]);
++      else if (n === 'loadSymbol') e.loadSymbol(op[1]);
++      else if (n === 'setTimeframe') e.setTimeframe(op[1]);
++      else if (n === 'setViewport') e.setViewport(op[1], op[2]);
++      else if (n === 'panBar') e.panBar(op[1]);
++      else if (n === 'zoomIn') e.zoomIn();
++      else if (n === 'zoomOut') e.zoomOut();
++      else if (n === 'crosshair') e.setCrosshair(op[1]);
++      else if (n === 'setOverlays') e.setOverlays(op[1]);
++      else throw new Error('unknown op ' + n);
++    }
++    const got = JSON.parse(JSON.stringify(e.snapshot()));
++    assert.deepStrictEqual(got, chk.expected_final, chk.id + ' mismatch');
++  }
++});
