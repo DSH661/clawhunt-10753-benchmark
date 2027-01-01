@@ -1,0 +1,40 @@
+{
+ "id": "S1",
+ "name": "静态假图（只填背景色，不画 K 线/均线/量/副图）",
+ "description": "chart.render 只把三块画布填成背景色后直接返回：视觉像素检查必须失败，但 DOM 与接口仍正常。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "V06",
+  "V07",
+  "V08",
+  "V09",
+  "V10"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V03",
+  "V04",
+  "V05",
+  "V11",
+  "V12",
+  "F01",
+  "F02",
+  "F08",
+  "F14",
+  "Q01",
+  "Q10",
+  "S01",
+  "S02",
+  "S03"
+ ],
+ "patches": [
+  {
+   "file": "js/chart.js",
+   "find": "  function render(engine) {\n    var layout = root.MSEngine.LAYOUT;",
+   "replace": "  function render(engine) {\n    var __m = document.getElementById('cv-main'), __v = document.getElementById('cv-vol'), __s = document.getElementById('cv-sub');\n    if (__m && __v && __s) { [__m, __v, __s].forEach(function (c) { var x = c.getContext('2d'); x.fillStyle = COL.bg; x.fillRect(0, 0, c.width, c.height); }); return; }\n    var layout = root.MSEngine.LAYOUT;"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
