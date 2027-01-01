@@ -1,0 +1,237 @@
+{
+ "format": "ms-config-v1",
+ "task": "星港行情走势数据看板（#02028 · Visual Coding 数据看板 · 困难）",
+ "constants": {
+  "SEED_BASE": 1592598568,
+  "SEED_BASE_HEX": "0x5EED2028",
+  "TICKS_PER_BAR": 60,
+  "MIN_PER_DAY": 240,
+  "MORNING": 120,
+  "WARMUP_BARS": 120,
+  "DAYS": 10,
+  "BASE_MS": 1776695400000,
+  "TOTAL_BARS": 2520,
+  "DIVISOR": 2.10155,
+  "DEFAULT_SEED": 20260228,
+  "DEFAULT_REVEALED_BARS": 300,
+  "DEFAULT_VIEW_BARS": 60,
+  "LUNCH_GAP_MINUTES": 90,
+  "PRNG": "mulberry32(0x6D2B79F5)"
+ },
+ "symbols": [
+  {
+   "code": "XHG",
+   "name": "星港综合指数",
+   "kind": "index",
+   "startPrice": 1000.0
+  },
+  {
+   "code": "BLE",
+   "name": "蓝湾科技",
+   "kind": "stock",
+   "startPrice": 88.4,
+   "weight": 9,
+   "mu": 3.5e-06,
+   "sigma": 0.0006,
+   "baseVol": 1200,
+   "volSpan": 900
+  },
+  {
+   "code": "HSE",
+   "name": "红杉能源",
+   "kind": "stock",
+   "startPrice": 54.2,
+   "weight": 7,
+   "mu": -1.2e-06,
+   "sigma": 0.00045,
+   "baseVol": 1800,
+   "volSpan": 1400
+  },
+  {
+   "code": "JGA",
+   "name": "金谷农业",
+   "kind": "stock",
+   "startPrice": 21.75,
+   "weight": 5,
+   "mu": 1e-06,
+   "sigma": 0.00038,
+   "baseVol": 900,
+   "volSpan": 700
+  },
+  {
+   "code": "QLM",
+   "name": "青林制造",
+   "kind": "stock",
+   "startPrice": 132.6,
+   "weight": 4,
+   "mu": 6e-07,
+   "sigma": 0.00052,
+   "baseVol": 600,
+   "volSpan": 500
+  },
+  {
+   "code": "WVN",
+   "name": "万维网络",
+   "kind": "stock",
+   "startPrice": 47.9,
+   "weight": 6,
+   "mu": 2.2e-06,
+   "sigma": 0.0007,
+   "baseVol": 1500,
+   "volSpan": 1200
+  }
+ ],
+ "timeframes": [
+  "1",
+  "5",
+  "30",
+  "60"
+ ],
+ "layout": {
+  "main": {
+   "w": 1200,
+   "h": 640,
+   "plot": {
+    "left": 64,
+    "top": 8,
+    "width": 1116,
+    "height": 492
+   }
+  },
+  "vol": {
+   "w": 1200,
+   "h": 140,
+   "plot": {
+    "left": 64,
+    "top": 10,
+    "width": 1116,
+    "height": 120
+   }
+  },
+  "sub": {
+   "w": 1200,
+   "h": 180,
+   "plot": {
+    "left": 64,
+    "top": 8,
+    "width": 1116,
+    "height": 152
+   }
+  }
+ },
+ "colors": {
+  "bg": "#0B1220",
+  "panel": "#0F172A",
+  "grid": "#1E293B",
+  "axis": "#64748B",
+  "text": "#E2E8F0",
+  "muted": "#94A3B8",
+  "up": "#E53935",
+  "down": "#2EA043",
+  "volUp": "#C15448",
+  "volDown": "#4E9A63",
+  "ma5": "#F59E0B",
+  "ma20": "#38BDF8",
+  "bollMid": "#A78BFA",
+  "bollBand": "#64748B",
+  "lastLine": "#F8FAFC",
+  "rsi": "#F472B6",
+  "macd": "#F472B6",
+  "signal": "#38BDF8",
+  "histUp": "#C15448",
+  "histDown": "#4E9A63",
+  "cross": "#94A3B8"
+ },
+ "dom": {
+  "canvases": {
+   "cv-main": [
+    1200,
+    640
+   ],
+   "cv-vol": [
+    1200,
+    140
+   ],
+   "cv-sub": [
+    1200,
+    180
+   ]
+  },
+  "selects": {
+   "symbol-select": "XHG|BLE|HSE|JGA|QLM|WVN",
+   "tf-select": "1|5|30|60",
+   "sub-select": "rsi|macd|off"
+  },
+  "checkboxes": [
+   "chk-ma5",
+   "chk-ma20",
+   "chk-boll"
+  ],
+  "buttons": [
+   "btn-zoomin",
+   "btn-zoomout",
+   "btn-left",
+   "btn-right",
+   "btn-live"
+  ],
+  "legend_ids": [
+   "lg-symbol",
+   "lg-last",
+   "lg-change",
+   "lg-change-pct",
+   "lg-xhair",
+   "lg-sma5",
+   "lg-sma20",
+   "lg-ema12",
+   "lg-ema26",
+   "lg-rsi14",
+   "lg-macd",
+   "lg-macd-signal",
+   "lg-macd-hist",
+   "lg-boll-mid",
+   "lg-boll-up",
+   "lg-boll-down",
+   "lg-vwap",
+   "lg-open",
+   "lg-high",
+   "lg-low",
+   "lg-vol"
+  ],
+  "stat_ids": [
+   "st-day",
+   "st-open",
+   "st-high",
+   "st-low",
+   "st-prevclose",
+   "st-vol",
+   "st-chg",
+   "st-pct"
+  ],
+  "quote_rows": [
+   "XHG",
+   "BLE",
+   "HSE",
+   "JGA",
+   "QLM",
+   "WVN"
+  ],
+  "local_storage_key": "ms_board_layout"
+ },
+ "api": {
+  "global": "window.__scope",
+  "methods": [
+   "reset",
+   "loadSymbol",
+   "setTimeframe",
+   "advance",
+   "snapshot",
+   "setViewport",
+   "panBar",
+   "zoomIn",
+   "zoomOut",
+   "setCrosshair",
+   "setOverlays"
+  ],
+  "snapshot_format": "ms-snapshot-v1"
+ }
+}
