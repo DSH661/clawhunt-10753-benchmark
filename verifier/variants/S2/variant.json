@@ -1,0 +1,52 @@
+{
+ "id": "S2",
+ "name": "硬编码默认快照（snapshot 永远返回首次 reset 的缓存）",
+ "description": "reset 时冻结首次快照，此后 snapshot() 永远返回该常量：切标的/切周期/推进/缩放/光标在快照上全部失效。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "F03",
+  "F04",
+  "F06",
+  "F07",
+  "F08",
+  "F11",
+  "F12",
+  "F13",
+  "F14",
+  "Q02",
+  "Q03",
+  "Q13",
+  "Q16",
+  "S03",
+  "S05"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V04",
+  "V07",
+  "V08",
+  "V09",
+  "V10",
+  "F01",
+  "F02",
+  "F10",
+  "Q01",
+  "S01",
+  "S02"
+ ],
+ "patches": [
+  {
+   "file": "js/engine.js",
+   "find": "    this._barsFor();\n    this._defaultViewport();\n    return this.snapshot();\n  };\n\n  Engine.prototype.loadSymbol = function (code) {",
+   "replace": "    this._barsFor();\n    this._defaultViewport();\n    var __s = this.snapshot();\n    if (!Engine.prototype._frozen) Engine.prototype._frozen = __s;\n    return __s;\n  };\n\n  Engine.prototype.loadSymbol = function (code) {"
+  },
+  {
+   "file": "js/engine.js",
+   "find": "  Engine.prototype.snapshot = function () {\n    var D = root.MSData, I = root.MSInd;",
+   "replace": "  Engine.prototype.snapshot = function () {\n    if (Engine.prototype._frozen) return Engine.prototype._frozen;\n    var D = root.MSData, I = root.MSInd;"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
