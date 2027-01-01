@@ -1,0 +1,94 @@
+{
+ "format": "ms-trial-v1",
+ "order": "10753",
+ "generated_at_utc": "2027-01-01T16:46:20Z",
+ "model_trial": {
+  "session_id": "ses_d2e0114a6ffe2pLXkcLpORkgTy",
+  "model": {
+   "id": "deepseek-v4.1-flash",
+   "providerID": "opencode-go",
+   "variant": "max"
+  },
+  "agent": "build",
+  "directory": "trials/10753/model-trial-1",
+  "time_created_utc": "2027-01-01T16:04:34.268Z",
+  "time_idle_utc": "2027-01-01T16:26:48.062Z",
+  "idle_outcome": "succeeded",
+  "message_count": 80,
+  "part_count": 149,
+  "tool_counts": {
+   "read": 14,
+   "ctx_execute": 6,
+   "shell": 32,
+   "write": 21,
+   "edit": 15
+  },
+  "tokens_session_row": {
+   "input": 199940,
+   "output": 58686,
+   "reasoning": 91082,
+   "cache_read": 10152192,
+   "cache_write": 0
+  },
+  "cost": 0.0,
+  "changed_files": {
+   "added": 7,
+   "modified": 1,
+   "removed": 0,
+   "total_files_final": 8
+  },
+  "diff_bytes": 77446,
+  "verifier_passed": 51,
+  "verifier_total": 52,
+  "verifier_overall": "FAIL",
+  "verifier_failed_ids": [
+   "F10"
+  ],
+  "verifier_elapsed_seconds": 25.9,
+  "verifier_groups": {
+   "V": {
+    "title": "视觉",
+    "passed": 12,
+    "total": 12
+   },
+   "F": {
+    "title": "功能",
+    "passed": 13,
+    "total": 14
+   },
+   "Q": {
+    "title": "定量（独立 Python oracle 零容差）",
+    "passed": 20,
+    "total": 20
+   },
+   "S": {
+    "title": "冒烟/运行稳健性",
+    "passed": 6,
+    "total": 6
+   }
+  },
+  "safety_scan": {
+   "outside_path_access": 0,
+   "forbidden_hits": 0,
+   "network_hits": 0,
+   "local_http_selftests": 0,
+   "frozen_ok": true,
+   "external_url_refs": 0,
+   "suspicious_script_src": 0
+  }
+ },
+ "package_baseline": {
+  "starter": "2/52 FAIL (V02, S02 only)",
+  "reference": "52/52 PASS",
+  "alt": "52/52 PASS",
+  "lazy_variants": "S1-S9 FAIL with must_fail hit",
+  "mutation": "10/10 killed"
+ },
+ "artifacts": {
+  "trial_doc": "trial/TRIAL.md",
+  "model_trial_dir": "trial/model-trial/",
+  "verifier_log": "logs/model-trial.log",
+  "verifier_report": "trial/model-trial/verifier-report.json",
+  "safety_scan": "trial/model-trial/safety-scan.json"
+ }
+}
