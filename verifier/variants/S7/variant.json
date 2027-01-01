@@ -1,0 +1,43 @@
+{
+ "id": "S7",
+ "name": "非确定性（PRNG 混入 Math.random）",
+ "description": "mulberry32 初始状态异或 Math.random()：每次加载行情都不同，Q 场景、重放确定性与 oracle 对账全部失败。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "F10",
+  "F13",
+  "Q01",
+  "Q02",
+  "Q08",
+  "Q10",
+  "Q16",
+  "Q20",
+  "S05"
+ ],
+ "must_pass": [
+  "V01",
+  "V02",
+  "V04",
+  "V07",
+  "V08",
+  "V10",
+  "V11",
+  "F01",
+  "F02",
+  "F03",
+  "F05",
+  "F14",
+  "S01",
+  "S02",
+  "S04"
+ ],
+ "patches": [
+  {
+   "file": "js/data.js",
+   "find": "  function mulberry32(seed) {\n    var a = (seed | 0) >>> 0;",
+   "replace": "  function mulberry32(seed) {\n    var a = ((seed | 0) ^ (Math.floor(Math.random() * 4294967296))) >>> 0;"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
