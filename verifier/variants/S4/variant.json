@@ -1,0 +1,42 @@
+{
+ "id": "S4",
+ "name": "周期切换不重聚合（5/30/60 分钟永远画 1 分钟 bars）",
+ "description": "_barsFor 忽略 timeframe，bars 永远是 bars1m：周期切换后 barCount/视口/指标全部错位。",
+ "expected_overall": "FAIL",
+ "must_fail": [
+  "F04",
+  "Q05",
+  "Q06",
+  "Q07",
+  "Q09",
+  "Q10",
+  "Q11",
+  "Q12",
+  "Q20",
+  "S05"
+ ],
+ "must_pass": [
+  "V07",
+  "V08",
+  "F02",
+  "F03",
+  "F06",
+  "F07",
+  "F08",
+  "F14",
+  "Q01",
+  "Q08",
+  "Q16",
+  "S01",
+  "S02"
+ ],
+ "patches": [
+  {
+   "file": "js/engine.js",
+   "find": "    this.bars = (this.timeframe === '1') ? this.bars1m : D.aggregate(this.bars1m, parseInt(this.timeframe, 10));",
+   "replace": "    this.bars = this.bars1m;  /* MUTANT: ignores timeframe */"
+  }
+ ],
+ "files": {},
+ "delete": []
+}
