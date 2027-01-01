@@ -1,0 +1,13 @@
+{
+ "id": "ALT",
+ "name": "第二套正确实现（闭包/状态对象式引擎，无原型无 class）",
+ "description": "独立重写的确定性内核：闭包 + 状态对象 + 独立快照装配路径，替换 js/engine.js 后语义与 MARKET_SPEC v1 完全一致，必须 52/52 全过。",
+ "expected_overall": "PASS",
+ "must_fail": [],
+ "must_pass": [],
+ "patches": [],
+ "files": {
+  "js/engine.js": "engine_alt.js"
+ },
+ "delete": []
+}
